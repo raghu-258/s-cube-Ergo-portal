@@ -8,7 +8,6 @@ import { HttpError } from './util.js';
 export const CODE_MINUTES = 10;
 export const RESEND_SECONDS = 60;
 const MAX_ATTEMPTS = 5;
-const MAX_PER_HOUR = 5;
 
 const hashCode = (email, code) => createHmac('sha256', config.sessionSecret).update(`${email}:${code}`).digest('hex');
 
@@ -23,7 +22,6 @@ export async function sendLoginCode(email) {
   const hourAgo = new Date(Date.now() - 3600e3);
   await query('DELETE FROM login_codes WHERE created_at < $1', [hourAgo]);
   const { rows } = await query('SELECT created_at FROM login_codes WHERE email = $1 ORDER BY created_at DESC', [email]);
-  if (rows.length >= MAX_PER_HOUR) throw new HttpError(429, 'Too many codes requested for this email. Please try again in an hour.');
   const wait = rows[0] ? Math.ceil(RESEND_SECONDS - (Date.now() - new Date(rows[0].created_at).getTime()) / 1000) : 0;
   if (wait > 0) throw new HttpError(429, `Please wait ${wait} seconds before asking for another code.`);
 
