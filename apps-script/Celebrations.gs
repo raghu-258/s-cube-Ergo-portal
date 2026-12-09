@@ -18,9 +18,9 @@ const DOMAIN = 'scube-ergo.com';
 // Official address that reaches every employee. One email to it counts as one recipient.
 const ALL_EMPLOYEES = 'team@scube-ergo.com';
 // While testing, the daily job sends only to this address. Set to '' to go live.
-const TEST_RECIPIENT = 'raghu@scube-ergo.com';
+const TEST_RECIPIENT = 'web@scube-ergo.com';
 // Addresses allowed to receive test emails. Add a colleague here, then run sendTestToAdmins.
-const ADMINS = ['raghu@scube-ergo.com', 'sneha@scube-ergo.com'];
+const ADMINS = ['web@scube-ergo.com', 'sneha@scube-ergo.com'];
 const SENDER_NAME = 'Scube Celebrations';
 const PORTAL_URL = ''; // optional: link shown at the bottom of each email
 // How far ahead the portal feed looks. The portal shows the next 30 days.

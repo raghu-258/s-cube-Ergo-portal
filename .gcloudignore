@@ -5,7 +5,7 @@
 .vscode
 #!include:.gitignore
 # Not part of the portal build
-apps-script/
-app.js
-index.html
-styles.css
+/apps-script/
+/app.js
+/index.html
+/styles.css
