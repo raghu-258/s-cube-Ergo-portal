@@ -373,6 +373,11 @@ p { margin: 0; }
 .ch-title { font-size: 13px; font-weight: 500; }
 .ch-time { color: var(--faint); font-size: 12px; }
 
+/* Password field with a Show/Hide button */
+.pw-wrap { position: relative; }
+.pw-wrap input { padding-right: 64px; width: 100%; }
+.pw-show { font-size: 12px; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); }
+
 /* Course content: sections of videos beside the player */
 .content-panel { display: flex; flex-direction: column; gap: 12px; }
 .watch-side .content-panel { padding: 18px 0 8px; }

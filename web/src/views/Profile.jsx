@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ProfileForm } from '../components/ProfileForm.jsx';
 import { Avatar, ProgressRows, Ring } from '../components/ui.jsx';
 import { MONTHS } from '../lib/celebrations.js';
@@ -34,11 +35,65 @@ export function Profile() {
         </article>
       </section>
       {me.role !== 'admin' && <AboutYou />}
+      {me.role === 'admin' && <PasswordPanel />}
       <section className="panel">
         <div className="panel-heading"><div><div className="eyebrow">Course by course</div><h2>Your progress</h2></div></div>
         <ProgressRows user={me} clickable />
       </section>
     </>
+  );
+}
+
+// Admins can set a password, so they can sign in without waiting for an emailed code.
+function PasswordPanel() {
+  const { data, me, setPassword, toast } = usePortal();
+  const has = !!data.profile.hasPassword;
+  const [form, setForm] = useState({ current: '', next: '', again: '' });
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setError('');
+    if (form.next.length < 10) return setError('Use at least 10 characters.');
+    if (form.next !== form.again) return setError('The two new passwords don’t match.');
+    setBusy(true);
+    try {
+      await setPassword(form.current, form.next);
+      setForm({ current: '', next: '', again: '' });
+      toast(has ? 'Password changed' : 'Password set. You can now sign in with it.');
+    } catch (err) {
+      setError(err.message);
+    }
+    setBusy(false);
+  };
+
+  return (
+    <section className="panel">
+      <div className="panel-heading">
+        <div>
+          <div className="eyebrow">Admin sign-in</div><h2>{has ? 'Change your password' : 'Set a password'}</h2>
+          <p>{has
+            ? `You can sign in as ${me.email} with your password, or with an emailed code.`
+            : `Sign in as ${me.email} with a password instead of waiting for an emailed code. Codes keep working too.`}</p>
+        </div>
+        {has && <span className="chip chip-done">✓ Password set</span>}
+      </div>
+      <form className="form-grid" onSubmit={submit} noValidate style={{ maxWidth: 640 }}>
+        <input type="email" autoComplete="username" value={me.email} readOnly hidden />
+        {has && (
+          <div className="field full"><label htmlFor="pw-cur">Current password</label>
+            <input id="pw-cur" type="password" autoComplete="current-password" value={form.current} onChange={set('current')} /></div>
+        )}
+        <div className="field"><label htmlFor="pw-new">New password</label>
+          <input id="pw-new" type="password" autoComplete="new-password" placeholder="At least 10 characters" value={form.next} onChange={set('next')} /></div>
+        <div className="field"><label htmlFor="pw-again">New password again</label>
+          <input id="pw-again" type="password" autoComplete="new-password" value={form.again} onChange={set('again')} /></div>
+        {error && <p className="field-error full" role="alert">{error}</p>}
+        <div className="full"><button className="primary-button" type="submit" disabled={busy}>{busy ? 'Saving…' : has ? 'Change password' : 'Set password'}</button></div>
+      </form>
+    </section>
   );
 }
 

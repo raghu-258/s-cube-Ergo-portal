@@ -70,6 +70,58 @@ export function Login() {
   );
 }
 
+// Admins who set a password on My profile can sign in with it instead of an emailed code.
+function PasswordSignIn({ domain, email: startEmail, onBack }) {
+  const { signInPassword } = usePortal();
+  const [email, setEmail] = useState(startEmail || '');
+  const [password, setPassword] = useState('');
+  const [show, setShow] = useState(false);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setError('');
+    const clean = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) return setError(`Enter your full work email, like name@${domain}.`);
+    if (clean.split('@')[1] !== domain) return setError(`Only @${domain} accounts can sign in.`);
+    if (!password) return setError('Enter your password.');
+    setBusy(true);
+    try {
+      await signInPassword(clean, password);
+    } catch (err) {
+      setError(err.message);
+      setPassword('');
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form className="otp-form" onSubmit={submit} noValidate>
+      <h2>Sign in with password</h2>
+      <p className="muted">For admin accounts that have set a password on My profile.</p>
+      <div className="field">
+        <label htmlFor="pw-email">Work email</label>
+        <input id="pw-email" type="email" inputMode="email" autoComplete="username" placeholder={`name@${domain}`}
+          value={email} onChange={(e) => setEmail(e.target.value)} autoFocus={!startEmail} />
+      </div>
+      <div className="field">
+        <label htmlFor="pw-pass">Password</label>
+        <div className="pw-wrap">
+          <input id="pw-pass" type={show ? 'text' : 'password'} autoComplete="current-password" value={password}
+            onChange={(e) => setPassword(e.target.value)} autoFocus={!!startEmail} />
+          <button type="button" className="text-button pw-show" onClick={() => setShow((s) => !s)}>{show ? 'Hide' : 'Show'}</button>
+        </div>
+      </div>
+      {error && <p className="field-error" role="alert">{error}</p>}
+      <button className="primary-button wide" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+      <div className="otp-links">
+        <button type="button" className="text-button" disabled={busy} onClick={onBack}>Email me a code instead</button>
+      </div>
+    </form>
+  );
+}
+
 // Step 1: work email → Continue (a 6-digit code is emailed). Step 2: enter the code.
 function EmailCodeSignIn({ domain }) {
   const { requestCode, verifyCode } = usePortal();
@@ -120,6 +172,10 @@ function EmailCodeSignIn({ domain }) {
     }
   };
 
+  if (step === 'password') {
+    return <PasswordSignIn domain={domain} email={email.trim()} onBack={() => { setStep('email'); setError(''); }} />;
+  }
+
   if (step === 'email') {
     return (
       <form className="otp-form" onSubmit={(e) => { e.preventDefault(); send(); }} noValidate>
@@ -133,6 +189,9 @@ function EmailCodeSignIn({ domain }) {
         </div>
         {error && <p className="field-error" role="alert">{error}</p>}
         <button className="primary-button wide" type="submit" disabled={busy}>{busy ? 'Sending code…' : 'Continue'}</button>
+        <div className="otp-links">
+          <button type="button" className="text-button" disabled={busy} onClick={() => { setStep('password'); setError(''); }}>Sign in with a password instead</button>
+        </div>
       </form>
     );
   }

@@ -104,6 +104,11 @@ CREATE TABLE IF NOT EXISTS lecture_progress (
   PRIMARY KEY (user_id, lecture_id)
 );
 
+-- Optional password sign-in (admins only). Only a salted scrypt hash is stored.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS password_fails INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS password_locked_until TIMESTAMPTZ;
+
 -- One row per wish sent, so the daily job never emails the same celebration twice.
 CREATE TABLE IF NOT EXISTS celebration_sends (
   day TEXT NOT NULL,

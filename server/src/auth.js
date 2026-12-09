@@ -1,3 +1,5 @@
+import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
 import { OAuth2Client } from 'google-auth-library';
 import jwt from 'jsonwebtoken';
 import { config } from './config.js';
@@ -34,6 +36,64 @@ export async function upsertUser({ email, name, picture }) {
     [email, name, picture, role],
   );
   return rows[0];
+}
+
+// ---- password sign-in (admins only) ----
+const scryptAsync = promisify(scrypt);
+export const MIN_PASSWORD = 10;
+const MAX_FAILS = 5;
+const LOCK_MINUTES = 15;
+
+// Stored as "scrypt$<salt>$<hash>" (base64). Never the password itself.
+export async function hashPassword(password) {
+  const salt = randomBytes(16);
+  const hash = await scryptAsync(String(password), salt, 64);
+  return `scrypt$${salt.toString('base64')}$${hash.toString('base64')}`;
+}
+
+async function passwordMatches(password, stored) {
+  const [kind, salt, hash] = String(stored || '').split('$');
+  if (kind !== 'scrypt' || !salt || !hash) return false;
+  const expected = Buffer.from(hash, 'base64');
+  const got = await scryptAsync(String(password), Buffer.from(salt, 'base64'), expected.length);
+  return timingSafeEqual(got, expected);
+}
+
+// Checks email + password. The same message is used for every failure, so the page never reveals
+// which accounts exist or have a password. After 5 wrong tries the account is locked for 15 minutes.
+export async function verifyPassword(email, password) {
+  const fail = () => new HttpError(401, 'That email and password don’t match.');
+  const { rows: [user] } = await query('SELECT * FROM users WHERE email = $1', [email]);
+  if (!user || !user.password_hash || user.role !== 'admin') {
+    await hashPassword('timing'); // takes as long as a real check
+    throw fail();
+  }
+  if (user.password_locked_until && new Date(user.password_locked_until) > new Date()) {
+    throw new HttpError(429, `Too many wrong passwords. Try again in ${LOCK_MINUTES} minutes, or sign in with an emailed code.`);
+  }
+  if (!(await passwordMatches(password, user.password_hash))) {
+    const fails = (user.password_fails || 0) + 1;
+    const locked = fails >= MAX_FAILS ? new Date(Date.now() + LOCK_MINUTES * 60e3) : null;
+    await query('UPDATE users SET password_fails = $2, password_locked_until = $3 WHERE id = $1', [user.id, locked ? 0 : fails, locked]);
+    if (locked) throw new HttpError(429, `Too many wrong passwords. Try again in ${LOCK_MINUTES} minutes, or sign in with an emailed code.`);
+    throw fail();
+  }
+  const { rows: [fresh] } = await query(
+    'UPDATE users SET password_fails = 0, password_locked_until = NULL, last_active = now() WHERE id = $1 RETURNING *', [user.id],
+  );
+  return fresh;
+}
+
+// An admin sets or changes their own password. Changing it needs the current one.
+export async function setOwnPassword(user, current, next) {
+  if (user.role !== 'admin') throw new HttpError(403, 'Only admins can sign in with a password.');
+  if (String(next || '').length < MIN_PASSWORD) throw new HttpError(400, `Use at least ${MIN_PASSWORD} characters.`);
+  if (String(next).length > 200) throw new HttpError(400, 'That password is too long.');
+  if (user.password_hash && !(await passwordMatches(current, user.password_hash))) {
+    throw new HttpError(400, 'Your current password isn’t right.');
+  }
+  await query('UPDATE users SET password_hash = $2, password_fails = 0, password_locked_until = NULL WHERE id = $1',
+    [user.id, await hashPassword(next)]);
 }
 
 export function startSession(res, user) {
