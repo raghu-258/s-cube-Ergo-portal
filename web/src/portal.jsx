@@ -154,6 +154,16 @@ export function PortalProvider({ children }) {
       setStatus('loading');
       await load();
     },
+    // Password sign-in (admin accounts that have set a password).
+    signInPassword: async (email, password) => {
+      await api('/auth/password', { method: 'POST', body: { email, password } });
+      setStatus('loading');
+      await load();
+    },
+    setPassword: async (current, password) => {
+      await api('/me/password', { method: 'PUT', body: { current, password } });
+      setData(withTones(await api('/bootstrap')));
+    },
     signOut: async () => {
       await flushRef.current();
       await api('/auth/logout', { method: 'POST', body: {} });

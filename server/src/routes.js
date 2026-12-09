@@ -1,7 +1,8 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import express from 'express';
 import {
-  endSession, requireAdmin, requirePortalHeader, requireUser, startSession, upsertUser, verifyGoogleCredential,
+  endSession, requireAdmin, requirePortalHeader, requireUser, setOwnPassword, startSession, upsertUser,
+  verifyGoogleCredential, verifyPassword,
 } from './auth.js';
 import { celebrationsFeed, loadPeople, runDailyWishes, sendTestMail, todayInTimezone } from './celebrations.js';
 import { config } from './config.js';
@@ -185,6 +186,21 @@ api.post('/auth/otp/verify', rateLimit(30, 10 * 60e3), async (req, res) => {
   res.json({ ok: true });
 });
 
+// Password sign-in, for admin accounts that have set a password on My profile.
+api.post('/auth/password', rateLimit(10, 10 * 60e3), async (req, res) => {
+  const email = companyEmail(req.body && req.body.email);
+  const user = await verifyPassword(email, String((req.body && req.body.password) || ''));
+  startSession(res, user);
+  res.json({ ok: true });
+});
+
+// An admin sets or changes their own sign-in password.
+api.put('/me/password', requireAdmin, async (req, res) => {
+  const b = req.body || {};
+  await setOwnPassword(req.user, b.current, b.password);
+  res.json({ ok: true });
+});
+
 api.post('/auth/logout', (_req, res) => {
   endSession(res);
   res.json({ ok: true });
@@ -247,6 +263,7 @@ api.get('/bootstrap', requireUser, async (req, res) => {
       joinedSkipped: !!me.joined_skipped,
       optOut: me.celebrate_opt_out,
       locked: profileLocked(me),
+      hasPassword: admin && !!me.password_hash,
     },
     users: users.rows.map((u) => userOut(u, admin)),
     courses: courses.rows.map((c) => courseOut(c, lectures[c.id])),
