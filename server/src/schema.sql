@@ -72,6 +72,38 @@ CREATE INDEX IF NOT EXISTS login_codes_email_idx ON login_codes (email);
 -- Set when someone chooses not to share their joining date (they aren't asked for it again).
 ALTER TABLE users ADD COLUMN IF NOT EXISTS joined_skipped BOOLEAN NOT NULL DEFAULT FALSE;
 
+-- A course is made of videos ("lectures") grouped into sections. Admins can add lectures at any time.
+-- thumb: a small JPEG (base64) taken from the video in the browser while uploading.
+CREATE TABLE IF NOT EXISTS lectures (
+  id TEXT PRIMARY KEY,
+  course_id TEXT NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+  section TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL,
+  position INTEGER NOT NULL DEFAULT 0,
+  duration INTEGER NOT NULL,
+  duration_pending BOOLEAN NOT NULL DEFAULT FALSE,
+  youtube TEXT,
+  video_key TEXT,
+  file_name TEXT,
+  thumb TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  removed_at TIMESTAMPTZ
+);
+
+CREATE INDEX IF NOT EXISTS lectures_course_idx ON lectures (course_id);
+
+-- Watch progress per person and lecture. watched = seconds actually watched (capped at the lecture length).
+-- The progress table above keeps one summary row per person and course (pct, done) for reports and events.
+CREATE TABLE IF NOT EXISTS lecture_progress (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  lecture_id TEXT NOT NULL REFERENCES lectures(id) ON DELETE CASCADE,
+  ranges JSONB NOT NULL DEFAULT '[]',
+  pos REAL NOT NULL DEFAULT 0,
+  watched REAL NOT NULL DEFAULT 0,
+  last_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, lecture_id)
+);
+
 -- One row per wish sent, so the daily job never emails the same celebration twice.
 CREATE TABLE IF NOT EXISTS celebration_sends (
   day TEXT NOT NULL,

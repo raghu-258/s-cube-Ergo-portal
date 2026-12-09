@@ -23,13 +23,102 @@ const userOut = (u, admin = false) => ({
   } : {}),
 });
 
-const courseOut = (c) => ({
-  id: c.id, title: c.title, short: c.short, category: c.category, desc: c.description,
-  duration: c.duration, durationPending: c.duration_pending, required: c.required, theme: c.theme,
-  youtube: c.youtube, videoLabel: c.video_label, hasVideo: !!c.video_key, file: c.file_name,
-  chapters: typeof c.chapters === 'string' ? JSON.parse(c.chapters) : c.chapters,
-  uploadedAt: new Date(c.published_at).getTime(), uploadedBy: c.published_by ? String(c.published_by) : null,
+// Every lecture column except the thumbnail itself (served separately, see /lectures/:id/thumb).
+const LECTURE_COLS = `id, course_id, section, title, position, duration, duration_pending, youtube, video_key, file_name,
+  created_at, thumb IS NOT NULL AS has_thumb`;
+
+const lectureOut = (l) => ({
+  id: l.id, section: l.section, title: l.title, duration: l.duration, durationPending: l.duration_pending,
+  youtube: l.youtube, hasVideo: !!l.video_key, file: l.file_name, hasThumb: !!l.has_thumb,
+  addedAt: new Date(l.created_at).getTime(),
 });
+
+// A course's length is the sum of its lectures.
+const courseOut = (c, lectures = []) => {
+  const ls = lectures.map(lectureOut);
+  return {
+    id: c.id, title: c.title, short: c.short, category: c.category, desc: c.description,
+    required: c.required, theme: c.theme, lectures: ls, duration: ls.reduce((s, l) => s + l.duration, 0),
+    uploadedAt: new Date(c.published_at).getTime(), uploadedBy: c.published_by ? String(c.published_by) : null,
+  };
+};
+
+// Active lectures of one course (or of all courses when id is omitted), grouped by course, in order.
+async function lecturesByCourse(id) {
+  const { rows } = id
+    ? await query(`SELECT ${LECTURE_COLS} FROM lectures WHERE removed_at IS NULL AND course_id = $1 ORDER BY position, created_at`, [id])
+    : await query(`SELECT ${LECTURE_COLS} FROM lectures WHERE removed_at IS NULL ORDER BY position, created_at`);
+  const out = {};
+  rows.forEach((l) => { (out[l.course_id] = out[l.course_id] || []).push(l); });
+  return out;
+}
+
+async function courseWithLectures(id) {
+  const { rows: [c] } = await query('SELECT * FROM courses WHERE id = $1', [id]);
+  return courseOut(c, (await lecturesByCourse(id))[id]);
+}
+
+// Keeps courses.duration equal to the sum of its active lectures.
+async function refreshDuration(courseId) {
+  const { rows } = await query('SELECT duration FROM lectures WHERE course_id = $1 AND removed_at IS NULL', [courseId]);
+  await query('UPDATE courses SET duration = $2 WHERE id = $1', [courseId, rows.reduce((s, r) => s + r.duration, 0)]);
+}
+
+// How much of a course someone has watched, over all its active lectures.
+async function courseSummary(userId, courseId) {
+  const { rows } = await query(
+    `SELECT l.id, l.duration, lp.watched FROM lectures l LEFT JOIN lecture_progress lp ON lp.lecture_id = l.id AND lp.user_id = $1
+     WHERE l.course_id = $2 AND l.removed_at IS NULL`,
+    [userId, courseId],
+  );
+  const total = rows.reduce((s, r) => s + r.duration, 0);
+  const watched = rows.reduce((s, r) => s + Math.min(r.duration, Number(r.watched) || 0), 0);
+  return { watched, pct: total ? Math.min(100, Math.round((watched / total) * 100)) : 0 };
+}
+
+async function activeLecture(id) {
+  const { rows } = await query(
+    `SELECT l.* FROM lectures l JOIN courses c ON c.id = l.course_id
+     WHERE l.id = $1 AND l.removed_at IS NULL AND c.removed_at IS NULL`,
+    [String(id)],
+  );
+  if (!rows[0]) throw new HttpError(404, 'That video no longer exists.');
+  return rows[0];
+}
+
+// Checks the fields of a new lecture: a title, a length, and an uploaded file or a YouTube link.
+async function lectureFields(m) {
+  const title = str(m.title, 160);
+  if (!title) throw new HttpError(400, 'Add a title for the video.');
+  const duration = Math.round(Number(m.duration));
+  if (!(duration >= 1 && duration < 86400)) throw new HttpError(400, 'Add the video length.');
+  const youtube = /^[\w-]{11}$/.test(String(m.youtube || '')) ? String(m.youtube) : null;
+  const videoKey = m.videoKey ? String(m.videoKey) : null;
+  if (videoKey && (!storage.validKey(videoKey) || !(await storage.exists(videoKey)))) {
+    throw new HttpError(400, 'The video upload did not finish. Please upload it again.');
+  }
+  if (!youtube && !videoKey) throw new HttpError(400, 'Add a video file or a YouTube link.');
+  // A small JPEG, base64 without the data: prefix. Anything else is ignored.
+  const thumb = typeof m.thumb === 'string' && m.thumb.length <= 300000 && /^[A-Za-z0-9+/]+={0,2}$/.test(m.thumb) ? m.thumb : null;
+  return {
+    title, duration, youtube, videoKey, thumb,
+    section: str(m.section, 120) || 'Introduction',
+    durationPending: m.durationPending === true && !!youtube,
+    fileName: videoKey ? str(m.fileName, 200) : null,
+  };
+}
+
+async function insertLecture(courseId, f) {
+  const { rows: [{ n }] } = await query('SELECT COALESCE(MAX(position), -1) + 1 AS n FROM lectures WHERE course_id = $1', [courseId]);
+  const id = `v${randomUUID().replace(/-/g, '').slice(0, 12)}`;
+  await query(
+    `INSERT INTO lectures (id, course_id, section, title, position, duration, duration_pending, youtube, video_key, file_name, thumb)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+    [id, courseId, f.section, f.title, Number(n), f.duration, f.durationPending, f.youtube, f.videoKey, f.fileName, f.thumb],
+  );
+  await refreshDuration(courseId);
+  return id;
+}
 
 const asJson = (v) => (typeof v === 'string' ? JSON.parse(v) : v);
 
@@ -109,12 +198,21 @@ api.get('/bootstrap', requireUser, async (req, res) => {
   if (!me.last_active || Date.now() - new Date(me.last_active).getTime() > 3600e3) {
     await query('UPDATE users SET last_active = now() WHERE id = $1', [me.id]);
   }
-  const [users, courses, progress, events, people] = await Promise.all([
+  const activeLp = `FROM lecture_progress lp JOIN lectures l ON l.id = lp.lecture_id JOIN courses c ON c.id = l.course_id
+    WHERE l.removed_at IS NULL AND c.removed_at IS NULL`;
+  const [users, courses, lectures, watchedRows, mine, doneRows, events, people] = await Promise.all([
     query('SELECT id, name, email, dept, role, birthday_month, birthday_day, joined_on, last_active FROM users ORDER BY name'),
     query('SELECT * FROM courses WHERE removed_at IS NULL ORDER BY published_at'),
+    lecturesByCourse(),
+    // Seconds watched per person and lecture: everyone's for admins, only your own otherwise.
     admin
-      ? query('SELECT p.* FROM progress p JOIN courses c ON c.id = p.course_id WHERE c.removed_at IS NULL')
-      : query('SELECT p.* FROM progress p JOIN courses c ON c.id = p.course_id WHERE c.removed_at IS NULL AND p.user_id = $1', [me.id]),
+      ? query(`SELECT lp.user_id, l.course_id, l.duration, lp.watched, lp.last_at ${activeLp}`)
+      : query(`SELECT lp.user_id, l.course_id, l.duration, lp.watched, lp.last_at ${activeLp} AND lp.user_id = $1`, [me.id]),
+    // Your own watched parts of each lecture, to resume and to draw the progress bar.
+    query(`SELECT lp.lecture_id, l.course_id, lp.ranges, lp.pos, lp.last_at ${activeLp} AND lp.user_id = $1`, [me.id]),
+    admin
+      ? query('SELECT p.user_id, p.course_id, p.done FROM progress p JOIN courses c ON c.id = p.course_id WHERE c.removed_at IS NULL')
+      : query('SELECT p.user_id, p.course_id, p.done FROM progress p JOIN courses c ON c.id = p.course_id WHERE c.removed_at IS NULL AND p.user_id = $1', [me.id]),
     admin
       ? query(`SELECT e.user_id, e.course_id, e.type, e.at FROM events e JOIN courses c ON c.id = e.course_id
                WHERE c.removed_at IS NULL ORDER BY e.at DESC LIMIT 60`)
@@ -122,11 +220,22 @@ api.get('/bootstrap', requireUser, async (req, res) => {
     loadPeople(),
   ]);
 
+  // progress[user][course] = { watched (seconds), last, done }, plus lectures (your own only).
   const progressOut = {};
-  progress.rows.forEach((p) => {
-    const uid = String(p.user_id);
+  const entry = (uid, cid) => {
     progressOut[uid] = progressOut[uid] || {};
-    progressOut[uid][p.course_id] = { ranges: asJson(p.ranges), pos: p.pos, last: new Date(p.last_at).getTime(), done: p.done };
+    return (progressOut[uid][cid] = progressOut[uid][cid] || { watched: 0, last: 0, done: false });
+  };
+  watchedRows.rows.forEach((r) => {
+    const p = entry(String(r.user_id), r.course_id);
+    p.watched += Math.min(r.duration, Number(r.watched) || 0);
+    p.last = Math.max(p.last, new Date(r.last_at).getTime());
+  });
+  doneRows.rows.forEach((r) => { if (r.done) entry(String(r.user_id), r.course_id).done = true; });
+  mine.rows.forEach((r) => {
+    const p = entry(String(me.id), r.course_id);
+    p.lectures = p.lectures || {};
+    p.lectures[r.lecture_id] = { ranges: asJson(r.ranges), pos: r.pos, last: new Date(r.last_at).getTime() };
   });
 
   res.json({
@@ -140,7 +249,7 @@ api.get('/bootstrap', requireUser, async (req, res) => {
       locked: profileLocked(me),
     },
     users: users.rows.map((u) => userOut(u, admin)),
-    courses: courses.rows.map(courseOut),
+    courses: courses.rows.map((c) => courseOut(c, lectures[c.id])),
     progress: progressOut,
     events: events.rows.map((e) => ({ user: String(e.user_id), course: e.course_id, type: e.type, at: new Date(e.at).getTime() })),
     celebrations: celebrationsFeed(people),
@@ -155,35 +264,44 @@ api.post('/progress', requireUser, async (req, res) => {
   const me = req.user;
   const entries = Array.isArray(req.body && req.body.entries) ? req.body.entries.slice(0, 20) : [];
   const out = {};
+  const courses = {};
   for (const e of entries) {
-    if (!e || typeof e.course !== 'string' || !Array.isArray(e.ranges)) continue;
-    const { rows: [course] } = await query('SELECT id, duration FROM courses WHERE id = $1 AND removed_at IS NULL', [e.course]);
-    if (!course) continue;
+    if (!e || typeof e.lecture !== 'string' || !Array.isArray(e.ranges)) continue;
+    const lec = await activeLecture(e.lecture).catch(() => null);
+    if (!lec) continue;
     const incoming = e.ranges.slice(0, 500)
       .filter((r) => Array.isArray(r) && r.length === 2 && Number.isFinite(r[0]) && Number.isFinite(r[1]) && r[0] >= 0 && r[1] >= r[0] && r[1] < 86400);
-    const { rows: [prev] } = await query('SELECT ranges, done FROM progress WHERE user_id = $1 AND course_id = $2', [me.id, course.id]);
-    const ranges = mergeRanges([...(prev ? asJson(prev.ranges) : []), ...incoming]);
-    const counted = ranges.map(([a, b]) => [Math.min(a, course.duration), Math.min(b, course.duration)]);
-    const pct = Math.min(100, Math.round((watchedSecs(counted) / course.duration) * 100));
-    const done = (prev && prev.done) || pct >= COMPLETE_AT;
+    const { rows: [prevLp] } = await query('SELECT ranges FROM lecture_progress WHERE user_id = $1 AND lecture_id = $2', [me.id, lec.id]);
+    const ranges = mergeRanges([...(prevLp ? asJson(prevLp.ranges) : []), ...incoming]);
+    const watched = Math.min(lec.duration, watchedSecs(ranges.map(([a, b]) => [Math.min(a, lec.duration), Math.min(b, lec.duration)])));
     const pos = Math.max(0, Number(e.pos) || 0);
     await query(
-      `INSERT INTO progress (user_id, course_id, ranges, pos, pct, done, last_at) VALUES ($1, $2, $3, $4, $5, $6, now())
-       ON CONFLICT (user_id, course_id) DO UPDATE SET ranges = EXCLUDED.ranges, pos = EXCLUDED.pos, pct = EXCLUDED.pct,
-         done = EXCLUDED.done, last_at = now()`,
-      [me.id, course.id, JSON.stringify(ranges), pos, pct, done],
+      `INSERT INTO lecture_progress (user_id, lecture_id, ranges, pos, watched, last_at) VALUES ($1, $2, $3, $4, $5, now())
+       ON CONFLICT (user_id, lecture_id) DO UPDATE SET ranges = EXCLUDED.ranges, pos = EXCLUDED.pos, watched = EXCLUDED.watched, last_at = now()`,
+      [me.id, lec.id, JSON.stringify(ranges), pos, watched],
     );
-    const completedNow = done && !(prev && prev.done);
-    if (!prev) await logEvent(me.id, course.id, 'started');
-    if (completedNow) await logEvent(me.id, course.id, 'completed');
-    else if (e.watched) {
+
+    // The course summary row: share of the whole course watched, and whether it is completed.
+    const cid = lec.course_id;
+    const sum = await courseSummary(me.id, cid);
+    const { rows: [prev] } = await query('SELECT done FROM progress WHERE user_id = $1 AND course_id = $2', [me.id, cid]);
+    const done = (prev && prev.done) || sum.pct >= COMPLETE_AT;
+    await query(
+      `INSERT INTO progress (user_id, course_id, pct, done, last_at) VALUES ($1, $2, $3, $4, now())
+       ON CONFLICT (user_id, course_id) DO UPDATE SET pct = EXCLUDED.pct, done = EXCLUDED.done, last_at = now()`,
+      [me.id, cid, sum.pct, done],
+    );
+    if (!prev) await logEvent(me.id, cid, 'started');
+    if (done && !(prev && prev.done)) await logEvent(me.id, cid, 'completed');
+    else if (e.leaving) {
       // One "watched part of" line per person and course: replace the older one.
-      await query("DELETE FROM events WHERE user_id = $1 AND course_id = $2 AND type = 'watched'", [me.id, course.id]);
-      await logEvent(me.id, course.id, 'watched');
+      await query("DELETE FROM events WHERE user_id = $1 AND course_id = $2 AND type = 'watched'", [me.id, cid]);
+      await logEvent(me.id, cid, 'watched');
     }
-    out[course.id] = { ranges, pos, last: Date.now(), done };
+    out[lec.id] = { ranges, pos, last: Date.now() };
+    courses[cid] = { watched: sum.watched, done };
   }
-  res.json({ progress: out });
+  res.json({ lectures: out, courses });
 });
 
 // ---- profile: name, department, birthday, joining date ----
@@ -226,24 +344,51 @@ api.put('/profile', requireUser, async (req, res) => {
   res.json({ ok: true });
 });
 
-// ---- courses ----
-api.get('/courses/:id/video', requireUser, async (req, res) => {
-  const course = await activeCourse(req.params.id);
-  if (!course.video_key) throw new HttpError(404, 'This course has no uploaded video.');
-  res.json({ url: await storage.playUrl(course.video_key) });
+// ---- lectures (the videos of a course) ----
+api.get('/lectures/:id/video', requireUser, async (req, res) => {
+  const lec = await activeLecture(req.params.id);
+  if (!lec.video_key) throw new HttpError(404, 'This video has no uploaded file.');
+  res.json({ url: await storage.playUrl(lec.video_key) });
 });
 
-// YouTube courses are published with a placeholder length; the first player to load reports the real one.
-api.post('/courses/:id/duration', requireUser, async (req, res) => {
-  const course = await activeCourse(req.params.id);
+// The thumbnail saved at upload. A lecture's thumbnail never changes, so browsers may keep it.
+api.get('/lectures/:id/thumb', requireUser, async (req, res) => {
+  const { rows: [l] } = await query('SELECT thumb FROM lectures WHERE id = $1', [String(req.params.id)]);
+  if (!l || !l.thumb) throw new HttpError(404, 'No thumbnail.');
+  res.set('Cache-Control', 'private, max-age=31536000, immutable');
+  res.type('jpeg').send(Buffer.from(l.thumb, 'base64'));
+});
+
+// YouTube lectures are added with a placeholder length; the first player to load reports the real one.
+api.post('/lectures/:id/duration', requireUser, async (req, res) => {
+  const lec = await activeLecture(req.params.id);
   const secs = Math.round(Number(req.body && req.body.secs));
-  if (!course.duration_pending || !(secs >= 1 && secs < 86400)) return res.json({ ok: false });
-  const f = secs / course.duration;
-  const chapters = asJson(course.chapters).map((ch) => ({ ...ch, at: Math.round(ch.at * f) }));
-  await query('UPDATE courses SET duration = $2, duration_pending = FALSE, chapters = $3 WHERE id = $1 AND duration_pending',
-    [course.id, secs, JSON.stringify(chapters)]);
+  if (!lec.duration_pending || !(secs >= 1 && secs < 86400)) return res.json({ ok: false });
+  await query('UPDATE lectures SET duration = $2, duration_pending = FALSE WHERE id = $1 AND duration_pending', [lec.id, secs]);
+  await refreshDuration(lec.course_id);
   res.json({ ok: true });
 });
+
+// An admin adds a video to a course, in an existing or a new section. Everyone sees it on their next refresh.
+api.post('/courses/:id/lectures', requireAdmin, async (req, res) => {
+  const course = await activeCourse(req.params.id);
+  const f = await lectureFields(req.body || {});
+  await insertLecture(course.id, f);
+  await logEvent(req.user.id, course.id, 'added');
+  res.json({ course: await courseWithLectures(course.id) });
+});
+
+api.delete('/lectures/:id', requireAdmin, async (req, res) => {
+  const lec = await activeLecture(req.params.id);
+  const { rows: [{ n }] } = await query('SELECT COUNT(*)::int AS n FROM lectures WHERE course_id = $1 AND removed_at IS NULL', [lec.course_id]);
+  if (Number(n) <= 1) throw new HttpError(400, 'A course needs at least one video. Remove the whole course instead.');
+  await query('UPDATE lectures SET removed_at = now() WHERE id = $1', [lec.id]);
+  if (lec.video_key) await storage.remove(lec.video_key);
+  await refreshDuration(lec.course_id);
+  res.json({ course: await courseWithLectures(lec.course_id) });
+});
+
+// ---- courses ----
 
 // Step 1 of an upload: a signed URL the browser PUTs the video file to directly.
 api.post('/uploads', requireAdmin, async (req, res) => {
@@ -255,37 +400,24 @@ api.post('/uploads', requireAdmin, async (req, res) => {
   res.json({ key, ...(await storage.uploadTarget(key, contentType)) });
 });
 
-// Step 2: publish the course once the file is uploaded (or with a YouTube link).
+// Step 2: publish the course with its first video, once the file is uploaded (or with a YouTube link).
+// More videos are added later with POST /courses/:id/lectures.
 api.post('/courses', requireAdmin, async (req, res) => {
   const m = req.body || {};
   const title = str(m.title, 120);
   if (!title) throw new HttpError(400, 'Add a course title.');
-  const duration = Math.round(Number(m.duration));
-  if (!(duration >= 1 && duration < 86400)) throw new HttpError(400, 'Add the video length.');
-  const youtube = /^[\w-]{11}$/.test(String(m.youtube || '')) ? String(m.youtube) : null;
-  const videoKey = m.videoKey ? String(m.videoKey) : null;
-  if (videoKey && (!storage.validKey(videoKey) || !(await storage.exists(videoKey)))) {
-    throw new HttpError(400, 'The video upload did not finish. Please upload it again.');
-  }
-  if (!youtube && !videoKey) throw new HttpError(400, 'Add a video file or a YouTube link.');
-  const chapters = (Array.isArray(m.chapters) ? m.chapters : []).slice(0, 20).map((ch) => ({
-    t: str(ch && ch.t, 120) || 'Chapter',
-    at: Math.max(0, Math.min(duration, Math.round(Number(ch && ch.at) || 0))),
-    points: (Array.isArray(ch && ch.points) ? ch.points : []).slice(0, 5).map((x) => str(x, 200)).filter(Boolean),
-  }));
+  const f = await lectureFields(m.lecture || {});
   const { rows: [{ n }] } = await query('SELECT COUNT(*)::int AS n FROM courses');
   const id = `c${randomUUID().replace(/-/g, '').slice(0, 10)}`;
-  const { rows: [course] } = await query(
-    `INSERT INTO courses (id, title, short, category, description, duration, duration_pending, required, theme,
-       youtube, video_label, video_key, file_name, chapters, published_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING *`,
-    [id, title, str(m.short, 40) || title.slice(0, 18), str(m.category, 40) || 'General', str(m.desc, 1000), duration,
-      m.durationPending === true && !!youtube, m.required === true, Number(n) % 8, youtube, youtube ? str(m.videoLabel, 120) || 'YouTube' : null,
-      videoKey, videoKey ? str(m.fileName, 200) : null, JSON.stringify(chapters.length ? chapters : [{ t: 'Introduction', at: 0, points: [] }]),
-      req.user.id],
+  await query(
+    `INSERT INTO courses (id, title, short, category, description, duration, required, theme, published_by)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+    [id, title, str(m.short, 40) || title.slice(0, 18), str(m.category, 40) || 'General', str(m.desc, 1000), f.duration,
+      m.required === true, Number(n) % 8, req.user.id],
   );
+  await insertLecture(id, f);
   await logEvent(req.user.id, id, 'published');
-  res.json({ course: courseOut(course) });
+  res.json({ course: await courseWithLectures(id) });
 });
 
 api.patch('/courses/:id', requireAdmin, async (req, res) => {
@@ -297,7 +429,8 @@ api.patch('/courses/:id', requireAdmin, async (req, res) => {
 api.delete('/courses/:id', requireAdmin, async (req, res) => {
   const course = await activeCourse(req.params.id);
   await query('UPDATE courses SET removed_at = now() WHERE id = $1', [course.id]);
-  if (course.video_key) await storage.remove(course.video_key);
+  const { rows: files } = await query('SELECT video_key FROM lectures WHERE course_id = $1 AND video_key IS NOT NULL', [course.id]);
+  for (const f of files) await storage.remove(f.video_key);
   res.json({ ok: true });
 });
 

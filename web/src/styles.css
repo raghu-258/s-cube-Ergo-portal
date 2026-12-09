@@ -373,6 +373,42 @@ p { margin: 0; }
 .ch-title { font-size: 13px; font-weight: 500; }
 .ch-time { color: var(--faint); font-size: 12px; }
 
+/* Course content: sections of videos beside the player */
+.content-panel { display: flex; flex-direction: column; gap: 12px; }
+.watch-side .content-panel { padding: 18px 0 8px; }
+.content-head { align-items: flex-start; display: flex; gap: 10px; justify-content: space-between; padding: 0 18px; }
+.content-head h2 { font-size: 18px; letter-spacing: -.5px; }
+.content-sum { color: var(--muted); font-size: 12px; margin-top: 4px; }
+.content-head .text-button { font-size: 12.5px; white-space: nowrap; }
+.add-video { align-self: stretch; margin: 0 18px; }
+.sections { border-top: 1px solid var(--line); display: flex; flex-direction: column; }
+.section + .section { border-top: 1px solid var(--line); }
+.section-head { align-items: center; background: var(--surface-2); display: grid; gap: 8px; grid-template-columns: 14px 1fr; padding: 12px 18px; text-align: left; width: 100%; }
+.section-head:hover { background: #e9eeee; }
+.chev { color: var(--muted); display: inline-block; font-size: 16px; font-weight: 700; line-height: 1; transition: transform .15s; }
+.chev.open { transform: rotate(90deg); }
+.section-name { font-size: 13.5px; font-weight: 700; }
+.section-meta { color: var(--muted); font-size: 11.5px; grid-column: 2; }
+.lectures { display: flex; flex-direction: column; list-style: none; margin: 0; padding: 4px 0; }
+.lecture { align-items: center; display: flex; position: relative; }
+.lecture.active { background: var(--teal-wash); box-shadow: inset 3px 0 0 var(--teal); }
+.lecture-row { align-items: center; display: grid; flex: 1; gap: 10px; grid-template-columns: 64px 1fr auto; min-width: 0; padding: 8px 12px 8px 18px; text-align: left; }
+.lecture:not(.active) .lecture-row:hover { background: var(--surface-2); }
+.lecture-thumb.thumb { border-radius: 5px; width: 64px; }
+.lecture-thumb.thumb::before, .lecture-thumb.thumb::after { display: none; }
+.lecture-thumb .play-button { font-size: 10px; height: 22px; width: 22px; }
+.lecture-title { display: flex; flex-direction: column; font-size: 12.5px; gap: 5px; line-height: 1.35; min-width: 0; }
+.lecture.active .lecture-title { font-weight: 600; }
+.bar.mini { height: 3px; }
+.lecture-time { color: var(--faint); font-size: 11.5px; white-space: nowrap; }
+.lecture-time.done, .lecture-time.done b { color: var(--teal-dark); }
+.lecture-remove { font-size: 15px; line-height: 1; margin-right: 10px; padding: 2px 4px; }
+.lecture-remove.armed { font-size: 11px; }
+.add-here { font-size: 12px; padding: 8px 18px; text-align: left; }
+.next-up { align-self: flex-start; }
+.file-info.picked { align-items: center; display: flex; gap: 12px; }
+.file-info.picked img { border-radius: 5px; flex: 0 0 auto; height: 45px; object-fit: cover; width: 80px; }
+
 /* ---------- profile ---------- */
 .profile-head { align-items: center; display: flex; flex-wrap: wrap; gap: 20px; }
 .profile-head h1 { font-size: 28px; letter-spacing: -1.1px; }
