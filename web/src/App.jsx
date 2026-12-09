@@ -28,9 +28,9 @@ export function App() {
     page = <Login />;
   } else {
     const admin = me.role === 'admin';
-    // Nobody can use the portal until their profile is complete: the dashboard shows blurred and
-    // unreachable (inert) behind a popup that can't be closed.
-    const gated = profileIncomplete(data.profile);
+    // Employees can't use the portal until their profile is complete: the dashboard shows blurred and
+    // unreachable (inert) behind a popup that can't be closed. Admins are never asked for these details.
+    const gated = !admin && profileIncomplete(data.profile);
     page = (
       <>
         <div className={gated ? 'gated' : undefined} inert={gated} aria-hidden={gated || undefined}>

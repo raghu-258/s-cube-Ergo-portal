@@ -33,6 +33,10 @@ const courseOut = (c) => ({
 
 const asJson = (v) => (typeof v === 'string' ? JSON.parse(v) : v);
 
+// Once an employee has filled in their details (department, birthday, and a joining date or the choice to
+// skip it), they can no longer change them; only an admin can. Admins can always edit their own.
+const profileLocked = (u) => u.role !== 'admin' && !!u.dept && !!u.birthday_month && (!!u.joined_on || !!u.joined_skipped);
+
 async function activeCourse(id) {
   const { rows } = await query('SELECT * FROM courses WHERE id = $1 AND removed_at IS NULL', [String(id)]);
   if (!rows[0]) throw new HttpError(404, 'That course no longer exists.');
@@ -133,6 +137,7 @@ api.get('/bootstrap', requireUser, async (req, res) => {
       joined: me.joined_on || null,
       joinedSkipped: !!me.joined_skipped,
       optOut: me.celebrate_opt_out,
+      locked: profileLocked(me),
     },
     users: users.rows.map((u) => userOut(u, admin)),
     courses: courses.rows.map(courseOut),
@@ -206,6 +211,9 @@ function profileFields(p) {
 }
 
 api.put('/profile', requireUser, async (req, res) => {
+  if (profileLocked(req.user)) {
+    throw new HttpError(403, 'Your details are already saved. Ask an admin if something needs to change.');
+  }
   const p = req.body || {};
   const f = profileFields(p);
   await query(

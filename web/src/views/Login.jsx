@@ -19,7 +19,7 @@ function loadGsi() {
     s.src = GSI_SRC;
     s.async = true;
     s.onload = resolve;
-    s.onerror = () => reject(new Error('Google sign-in could not load. Check your connection or ad blocker.'));
+    s.onerror = () => reject(new Error('Google sign-in is not working. Check your connection'));
     document.head.appendChild(s);
   });
 }

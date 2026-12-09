@@ -26,18 +26,18 @@ services:
       - key: ALLOWED_DOMAIN
         value: scube-ergo.com
       - key: ADMIN_EMAILS
-        value: raghu@scube-ergo.com
+        value: web@scube-ergo.com
       - key: TIMEZONE
         value: Asia/Kolkata
       - key: ALL_EMPLOYEES_EMAIL
         value: team@scube-ergo.com
       # Test mode: daily wishes only go here.
       - key: TEST_RECIPIENT
-        value: raghu@scube-ergo.com
+        value: web@scube-ergo.com
       - key: TEST_EMAIL_RECIPIENTS
-        value: raghu@scube-ergo.com,sneha@scube-ergo.com
+        value: web@scube-ergo.com,sneha@scube-ergo.com
       - key: MAIL_FROM
-        value: Scube Celebrations <raghu@scube-ergo.com>
+        value: Scube Celebrations <web@scube-ergo.com>
       # Filled in on the Render dashboard when the blueprint is created (never committed):
       - key: DATABASE_URL
         sync: false

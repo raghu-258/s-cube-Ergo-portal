@@ -80,7 +80,7 @@ done
 
 ```bash
 gcloud run deploy scube-portal --source . --region=asia-southeast1 --service-account=$SA --allow-unauthenticated \
-  --set-env-vars="^@^GCS_BUCKET=PROJECT_ID-videos@ADMIN_EMAILS=raghu@scube-ergo.com@TIMEZONE=Asia/Kolkata@ALL_EMPLOYEES_EMAIL=team@scube-ergo.com@TEST_RECIPIENT=raghu@scube-ergo.com@TEST_EMAIL_RECIPIENTS=raghu@scube-ergo.com,sneha@scube-ergo.com@SMTP_USER=raghu@scube-ergo.com@MAIL_FROM=Scube Celebrations <raghu@scube-ergo.com>" \
+  --set-env-vars="^@^GCS_BUCKET=PROJECT_ID-videos@ADMIN_EMAILS=web@scube-ergo.com@TIMEZONE=Asia/Kolkata@ALL_EMPLOYEES_EMAIL=team@scube-ergo.com@TEST_RECIPIENT=web@scube-ergo.com@TEST_EMAIL_RECIPIENTS=web@scube-ergo.com,sneha@scube-ergo.com@SMTP_USER=web@scube-ergo.com@MAIL_FROM=Scube Celebrations <web@scube-ergo.com>" \
   --set-secrets="SESSION_SECRET=session-secret:latest,CRON_SECRET=cron-secret:latest,DATABASE_URL=database-url:latest,SMTP_PASS=smtp-pass:latest"
 ```
 

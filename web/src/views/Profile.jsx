@@ -1,5 +1,6 @@
 import { ProfileForm } from '../components/ProfileForm.jsx';
 import { Avatar, ProgressRows, Ring } from '../components/ui.jsx';
+import { MONTHS } from '../lib/celebrations.js';
 import { COMPLETE_AT, fmtDur, fmtRel } from '../lib/format.js';
 import { userStats } from '../lib/progress.js';
 import { usePortal } from '../portal.jsx';
@@ -32,7 +33,7 @@ export function Profile() {
           </div>
         </article>
       </section>
-      <AboutYou />
+      {me.role !== 'admin' && <AboutYou />}
       <section className="panel">
         <div className="panel-heading"><div><div className="eyebrow">Course by course</div><h2>Your progress</h2></div></div>
         <ProgressRows user={me} clickable />
@@ -44,6 +45,7 @@ export function Profile() {
 // Name, department, birthday and joining date. The dates drive the company-wide celebration emails.
 function AboutYou() {
   const { data } = usePortal();
+  const p = data.profile;
   return (
     <section className="panel">
       <div className="panel-heading">
@@ -52,7 +54,25 @@ function AboutYou() {
           <p>On your birthday and work anniversary everyone at Scube gets an email wishing you well, and you show up in Upcoming celebrations. Only the day and month of your birthday are shared, never the year.</p>
         </div>
       </div>
-      <ProfileForm key={JSON.stringify(data.profile)} />
+      {p.locked ? <LockedDetails p={p} /> : <ProfileForm key={JSON.stringify(p)} />}
     </section>
+  );
+}
+
+// Employees can't edit their details once saved; only an admin can change them.
+function LockedDetails({ p }) {
+  const joined = p.joined
+    ? new Date(`${p.joined}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+    : 'Not shared';
+  return (
+    <>
+      <div className="stat-list">
+        <div className="stat"><span>Name</span><strong>{p.name}</strong></div>
+        <div className="stat"><span>Department</span><strong>{p.dept || '—'}</strong></div>
+        <div className="stat"><span>Birthday</span><strong>{p.birthday ? `${p.birthday.d} ${MONTHS[p.birthday.m - 1]}` : '—'}</strong></div>
+        <div className="stat"><span>Joining date at S Cube</span><strong>{joined}</strong></div>
+      </div>
+      <p className="muted" style={{ marginTop: 12 }}>🔒 Your details are saved and locked. If anything needs to change, ask an admin to update it.</p>
+    </>
   );
 }
