@@ -13,14 +13,27 @@ export function addRange(ranges, a, b) {
   return out.map(([s, e]) => [Math.round(s * 10) / 10, Math.round(e * 10) / 10]);
 }
 
-export function pctOfRanges(ranges, c) {
-  const counted = ranges.map(([a, b]) => [Math.min(a, c.duration), Math.min(b, c.duration)]);
-  return Math.min(100, Math.round((watchedSecs(counted) / c.duration) * 100));
+// Seconds of one lecture watched, from its watched parts (anything past the end doesn't count).
+export function lectureWatched(ranges, lecture) {
+  return Math.min(lecture.duration, watchedSecs(ranges.map(([a, b]) => [Math.min(a, lecture.duration), Math.min(b, lecture.duration)])));
+}
+
+export const pctOfLecture = (ranges, lecture) => (lecture.duration ? Math.min(100, Math.round((lectureWatched(ranges, lecture) / lecture.duration) * 100)) : 0);
+
+// Your own saved progress on one lecture, or null.
+export function myLecture(progress, uid, course, lecture) {
+  const p = progress[uid] && progress[uid][course.id];
+  return (p && p.lectures && p.lectures[lecture.id]) || null;
+}
+
+// Seconds of a course watched, over all its lectures.
+export function courseWatched(progress, uid, c) {
+  const p = progress[uid] && progress[uid][c.id];
+  return p ? Math.min(c.duration, p.watched || 0) : 0;
 }
 
 export function pctOf(progress, uid, c) {
-  const p = progress[uid] && progress[uid][c.id];
-  return p ? pctOfRanges(p.ranges, c) : 0;
+  return c.duration ? Math.min(100, Math.round((courseWatched(progress, uid, c) / c.duration) * 100)) : 0;
 }
 
 export function userStats(progress, courses, uid) {
@@ -28,7 +41,7 @@ export function userStats(progress, courses, uid) {
   courses.forEach((c) => {
     total += c.duration;
     const p = progress[uid] && progress[uid][c.id];
-    if (p) { watched += Math.min(c.duration, watchedSecs(p.ranges)); last = Math.max(last, p.last || 0); }
+    if (p) { watched += courseWatched(progress, uid, c); last = Math.max(last, p.last || 0); }
     const pct = pctOf(progress, uid, c);
     if (pct >= COMPLETE_AT) done++; else if (pct > 0) inProgress++;
   });
@@ -51,4 +64,36 @@ export function continueCourse(progress, courses, uid) {
   if (inProg.length) return inProg[0];
   const fresh = withP.filter((x) => x.p === 0).sort((a, b) => (b.c.required - a.c.required) || byNewest(a.c, b.c));
   return fresh[0] || null;
+}
+
+// Lectures grouped into sections, in course order. Sections appear in the order of their first lecture.
+export function sectionsOf(course) {
+  const out = [];
+  const byName = new Map();
+  course.lectures.forEach((l) => {
+    const name = l.section || 'Videos';
+    if (!byName.has(name)) { const s = { name, lectures: [] }; byName.set(name, s); out.push(s); }
+    byName.get(name).lectures.push(l);
+  });
+  let n = 0;
+  return out.map((s) => ({
+    ...s,
+    lectures: s.lectures.map((l) => ({ ...l, n: ++n })),
+    duration: s.lectures.reduce((a, l) => a + l.duration, 0),
+  }));
+}
+
+// All lectures in the order they are shown and played.
+export const playOrder = (course) => sectionsOf(course).flatMap((s) => s.lectures);
+
+// The lecture to open: the one you watched last if unfinished, else the first unfinished one, else the first.
+export function resumeLecture(progress, uid, course) {
+  const ls = playOrder(course);
+  if (!ls.length) return null;
+  const st = ls.map((l) => {
+    const p = myLecture(progress, uid, course, l);
+    return { l, last: p ? p.last : 0, pct: p ? pctOfLecture(p.ranges, l) : 0 };
+  });
+  const recent = st.filter((x) => x.last && x.pct < COMPLETE_AT).sort((a, b) => b.last - a.last)[0];
+  return (recent || st.find((x) => x.pct < COMPLETE_AT) || st[0]).l;
 }

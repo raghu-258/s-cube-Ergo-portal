@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CelebrationsPanel } from '../components/Celebrations.jsx';
 import { ActivityList, Avatar, Bar, ModalHeader, ProgressRows, Ring, Thumb } from '../components/ui.jsx';
-import { UploadModal } from '../components/UploadModal.jsx';
+import { AddLectureModal, UploadModal } from '../components/UploadModal.jsx';
 import { COMPLETE_AT, DAY, byNewest, firstName, fmtClock, fmtDate, fmtDur, fmtRel, greeting, heatClass, todayLabel } from '../lib/format.js';
 import { MONTHS, isoDate, startOfToday } from '../lib/celebrations.js';
 import { courseStats, pctOf, userStats } from '../lib/progress.js';
@@ -93,6 +93,7 @@ export function Overview() {
 
 export function Manage() {
   const { data, openModal, setRequired, removeCourse, toast } = usePortal();
+  const navigate = useNavigate();
   const [armed, setArmed] = useState(null);
   const n = data.users.length;
 
@@ -114,7 +115,7 @@ export function Manage() {
       <div className="page-heading">
         <div>
           <div className="eyebrow">Admin</div><h1>Manage courses</h1>
-          <p className="heading-copy">Every course here is visible to all {n} employees. Mark a course as required to track it on the overview.</p>
+          <p className="heading-copy">Every course here is visible to all {n} employees. Add videos to a course at any time. Mark a course as required to track it on the overview.</p>
         </div>
         <button className="primary-button" onClick={() => openModal(<UploadModal />, 'modal wide')}><span>＋</span> Upload a course</button>
       </div>
@@ -127,7 +128,7 @@ export function Manage() {
               <tr key={c.id}>
                 <td><div className="course-cell"><Thumb course={c} /><div>
                   <button onClick={() => openModal(<CourseDrawer id={c.id} />, 'drawer')}>{c.title}</button>
-                  <small>{c.category}{c.file ? ` · ${c.file}` : c.youtube ? ' · YouTube' : ''}</small>
+                  <small>{c.category} · {c.lectures.length} {c.lectures.length === 1 ? 'video' : 'videos'}</small>
                 </div></div></td>
                 <td className="tnum">{fmtClock(c.duration)}</td>
                 <td><div className="table-progress"><Bar pct={cs.avg} /><b className="tnum">{cs.avg}%</b></div></td>
@@ -135,6 +136,8 @@ export function Manage() {
                 <td>{fmtDate(c.uploadedAt)}</td>
                 <td><button className="switch" onClick={() => toggleRequired(c)} aria-pressed={c.required} aria-label={`Required: ${c.title}`}><span /></button></td>
                 <td><div className="row-actions">
+                  <button className="row-link" onClick={() => openModal(<AddLectureModal courseId={c.id} />, 'modal wide')}>＋ Add video</button>
+                  <button className="row-link" onClick={() => navigate(`/watch/${c.id}`)}>Videos</button>
                   <button className="row-link" onClick={() => openModal(<CourseDrawer id={c.id} />, 'drawer')}>Who watched</button>
                   <button className={`row-link danger${armed === c.id ? ' armed' : ''}`} onClick={() => remove(c)}>{armed === c.id ? 'Confirm remove' : 'Remove'}</button>
                 </div></td>

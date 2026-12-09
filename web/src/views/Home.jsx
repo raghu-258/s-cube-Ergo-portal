@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { CelebrationBanner, CelebrationsPanel } from '../components/Celebrations.jsx';
 import { Bar, CourseCard, Ring, StatusChip } from '../components/ui.jsx';
 import { COMPLETE_AT, byNewest, firstName, fmtDur, greeting, todayLabel } from '../lib/format.js';
-import { continueCourse, pctOf, userStats } from '../lib/progress.js';
+import { continueCourse, pctOf, resumeLecture, userStats } from '../lib/progress.js';
 import { usePortal } from '../portal.jsx';
 
 export function Home() {
@@ -93,12 +93,11 @@ function FeatureCard({ next }) {
     </>);
   }
   const { c, p } = next;
-  const pos = ((data.progress[me.id] || {})[c.id] || {}).pos || 0;
-  const ch = c.chapters.filter((x) => x.at <= pos).pop() || c.chapters[0];
+  const at = p > 0 ? resumeLecture(data.progress, me.id, c) : null;
   return shell(<>
     <div className="card-kicker"><span className="status-pill">{p > 0 ? 'CONTINUE WATCHING' : 'UP NEXT'}</span><span className="muted-label">{c.category} · {fmtDur(c.duration)}</span></div>
     <h2>{c.title}</h2>
-    <p>{p > 0 && ch ? `You stopped in chapter ${c.chapters.indexOf(ch) + 1}: ${ch.t}.` : c.desc}</p>
+    <p>{at ? `Up next: ${at.title}.` : c.desc}</p>
     <div className="feature-progress"><Bar pct={p} /><small className="tnum">{p}% watched · {fmtDur(c.duration * (1 - p / 100))} left</small></div>
     <button className="meet-button" onClick={() => navigate(`/watch/${c.id}`)}>{p > 0 ? 'Resume' : 'Start course'} ▶</button>
   </>);

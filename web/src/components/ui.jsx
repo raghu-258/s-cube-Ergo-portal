@@ -35,40 +35,54 @@ export const Ring = ({ pct, label, size = '' }) => (
   </div>
 );
 
-// Play links for uploaded videos, fetched once per course and shared by every thumbnail.
-const previewUrls = new Map(); // course id -> Promise<url | null>
+// Play links for older uploaded videos without a saved thumbnail, fetched once per video.
+const previewUrls = new Map(); // lecture id -> Promise<url | null>
 
-// The course's own picture: YouTube's thumbnail, or a frame ~1 s into an uploaded video.
-function useCoursePicture(course) {
+// A video's picture: the thumbnail saved at upload, YouTube's thumbnail, or (older uploads) a frame
+// ~1 s into the video itself.
+function useLecturePicture(lecture) {
   const { videoUrl } = usePortal();
   const [videoSrc, setVideoSrc] = useState(null);
+  const fallback = !!lecture && !lecture.hasThumb && !lecture.youtube && lecture.hasVideo;
   useEffect(() => {
-    if (course.youtube || !course.hasVideo) return undefined;
+    if (!fallback) return undefined;
     let live = true;
-    if (!previewUrls.has(course.id)) previewUrls.set(course.id, videoUrl(course.id).catch(() => null));
-    previewUrls.get(course.id).then((url) => { if (live) setVideoSrc(url); });
+    if (!previewUrls.has(lecture.id)) previewUrls.set(lecture.id, videoUrl(lecture.id).catch(() => null));
+    previewUrls.get(lecture.id).then((url) => { if (live) setVideoSrc(url); });
     return () => { live = false; };
-  }, [course.id, course.youtube, course.hasVideo, videoUrl]);
-  if (course.youtube) return { kind: 'img', src: `https://i.ytimg.com/vi/${course.youtube}/hqdefault.jpg` };
+  }, [fallback, lecture && lecture.id, videoUrl]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!lecture) return null;
+  if (lecture.hasThumb) return { kind: 'img', src: `/api/lectures/${lecture.id}/thumb` };
+  if (lecture.youtube) return { kind: 'img', src: `https://i.ytimg.com/vi/${lecture.youtube}/hqdefault.jpg` };
   if (videoSrc) return { kind: 'video', src: `${videoSrc}#t=1` };
   return null;
 }
 
-export function Thumb({ course }) {
-  const t = THEMES[course.theme % THEMES.length];
-  const pic = useCoursePicture(course);
+function Picture({ lecture, theme, code, dur, className = '' }) {
+  const t = THEMES[theme % THEMES.length];
+  const pic = useLecturePicture(lecture);
   const [failed, setFailed] = useState(false);
   const media = pic && !failed;
   return (
-    <span className={`thumb${media ? ' has-media' : ''}`} style={{ '--t1': t.b, '--t2': t.c, '--tink': t.ink }}>
+    <span className={`thumb${media ? ' has-media' : ''} ${className}`} style={{ '--t1': t.b, '--t2': t.c, '--tink': t.ink }}>
       {media && (pic.kind === 'img'
         ? <img className="thumb-media" src={pic.src} alt="" loading="lazy" onError={() => setFailed(true)} />
         : <video className="thumb-media" src={pic.src} muted playsInline preload="metadata" tabIndex={-1} onError={() => setFailed(true)} />)}
-      <span className="thumb-code">AI</span><span className="play-button">▶</span>
-      <span className="thumb-dur tnum">{fmtClock(course.duration)}</span>
+      {code && <span className="thumb-code">{code}</span>}<span className="play-button">▶</span>
+      {dur != null && <span className="thumb-dur tnum">{fmtClock(dur)}</span>}
     </span>
   );
 }
+
+// A course's picture is the thumbnail of its first video.
+export const Thumb = ({ course }) => (
+  <Picture lecture={course.lectures[0]} theme={course.theme} code="AI" dur={course.duration} />
+);
+
+// One video's picture, used in the course content list.
+export const LectureThumb = ({ course, lecture }) => (
+  <Picture lecture={lecture} theme={course.theme} className="lecture-thumb" />
+);
 
 export const CourseTags = ({ course }) => (
   <span className="cc-tags">
@@ -124,6 +138,7 @@ export function ProgressRows({ user, clickable }) {
 
 const ACTIVITY = {
   completed: ['completed', '✓'], started: ['started', '▶'], watched: ['watched part of', '▶'], published: ['published', '↑'],
+  added: ['added a video to', '＋'],
 };
 
 export function ActivityList({ limit }) {
