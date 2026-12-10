@@ -138,7 +138,7 @@ function birthdayWish(p) {
     subject: `🎂 Happy Birthday, ${p.name}!`,
     lines: [
       `Today is <b>${esc(p.name)}</b>'s birthday.`,
-      'Please join us in wishing them a wonderful day and a great year ahead! 🎉',
+      `Please join us in wishing ${esc(p.name)} a wonderful day and a great year ahead! 🎉`,
     ],
     name: p.name,
     dept: p.dept,
