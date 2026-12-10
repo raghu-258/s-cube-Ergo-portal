@@ -137,10 +137,11 @@ function birthdayWish(p) {
   return {
     subject: `🎂 Happy Birthday, ${p.name}!`,
     lines: [
-      `Today is <b>${esc(p.name)}</b>'s birthday${p.dept ? ` (${esc(p.dept)})` : ''}.`,
+      `Today is <b>${esc(p.name)}</b>'s birthday.`,
       'Please join us in wishing them a wonderful day and a great year ahead! 🎉',
     ],
     name: p.name,
+    dept: p.dept,
   };
 }
 
@@ -148,10 +149,11 @@ function anniversaryWish(p, years) {
   return {
     subject: `🎉 Happy ${years}-year work anniversary, ${p.name}!`,
     lines: [
-      `<b>${esc(p.name)}</b>${p.dept ? ` (${esc(p.dept)})` : ''} completes <b>${years} year${years > 1 ? 's' : ''}</b> at Scube today.`,
+      `<b>${esc(p.name)}</b> completes <b>${years} year${years > 1 ? 's' : ''}</b> at Scube today.`,
       'Thank you for everything you bring to the team. Here is to many more! 🙌',
     ],
     name: p.name,
+    dept: p.dept,
   };
 }
 
@@ -162,6 +164,7 @@ function renderWish(wish, note) {
       <div style="background:#203f42;color:#ffffff;padding:28px 28px 22px">
         <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#a8dfce">Scube celebrations</div>
         <div style="font-size:26px;font-weight:bold;margin-top:8px">${esc(wish.subject)}</div>
+        ${wish.dept ? `<div style="display:inline-block;margin-top:12px;background:rgba(168,223,206,.18);border:1px solid rgba(168,223,206,.45);color:#d6f2e9;border-radius:999px;padding:4px 12px;font-size:13px">Department: <b style="color:#ffffff">${esc(wish.dept)}</b></div>` : ''}
       </div>
       <div style="padding:24px 28px;color:#18212b;font-size:15px;line-height:1.6">
         ${wish.lines.map((l) => `<p style="margin:0 0 12px">${l}</p>`).join('')}
