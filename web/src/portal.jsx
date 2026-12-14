@@ -238,7 +238,7 @@ export function PortalProvider({ children }) {
       api(`/lectures/${lid}/duration`, { method: 'POST', body: { secs } }).catch(() => {});
     },
     videoUrl: (lid) => api(`/lectures/${lid}/video`).then((r) => r.url),
-    sendTestMail: (email) => api('/celebrations/test', { method: 'POST', body: { email } }),
+    sendTestMail: (email, festival) => api('/celebrations/test', { method: 'POST', body: { email, festival } }),
   }), [load]);
 
   const me = data ? data.users.find((u) => u.id === data.me) || null : null;

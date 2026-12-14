@@ -4,6 +4,7 @@ import {
   endSession, requireAdmin, requirePortalHeader, requireUser, setOwnPassword, startSession, upsertUser,
   verifyGoogleCredential, verifyPassword,
 } from './auth.js';
+import { festivals } from './festivals.js';
 import { celebrationsFeed, loadPeople, runDailyWishes, sendTestMail, todayInTimezone } from './celebrations.js';
 import { config } from './config.js';
 import { query, tx } from './db.js';
@@ -137,7 +138,7 @@ async function logEvent(userId, courseId, type) {
   await query('INSERT INTO events (user_id, course_id, type) VALUES ($1, $2, $3)', [userId, courseId, type]);
 }
 
-// ---- daily birthday & anniversary job (Cloud Scheduler) ----
+// ---- daily birthday, anniversary & festival job (Cloud Scheduler) ----
 // Registered before the X-Portal check: the scheduler authenticates with the shared secret instead.
 api.post('/cron/daily-wishes', async (req, res) => {
   const given = Buffer.from(String(req.get('X-Cron-Secret') || ''));
@@ -271,6 +272,7 @@ api.get('/bootstrap', requireUser, async (req, res) => {
     events: events.rows.map((e) => ({ user: String(e.user_id), course: e.course_id, type: e.type, at: new Date(e.at).getTime() })),
     celebrations: celebrationsFeed(people),
     testEmailRecipients: admin ? config.testEmailRecipients : [],
+    festivals: admin ? festivals.map((f) => ({ id: f.id, name: f.name })) : [],
   });
 });
 
@@ -511,7 +513,7 @@ api.delete('/users/:id', requireAdmin, async (req, res) => {
 
 // ---- celebrations ----
 api.post('/celebrations/test', requireAdmin, async (req, res) => {
-  res.json(await sendTestMail(req.body && req.body.email));
+  res.json(await sendTestMail(req.body && req.body.email, req.body && req.body.festival));
 });
 
 // ---- local video files (development only; production uses Cloud Storage) ----

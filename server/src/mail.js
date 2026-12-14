@@ -41,11 +41,12 @@ async function sendWithGmailApi(message) {
   if (!res.ok) throw new Error(`Gmail API ${res.status}: ${(await res.text()).slice(0, 300)}`);
 }
 
+// attachments: nodemailer format; give one a cid to show it in the email as <img src="cid:...">.
 // fromName swaps the display name of MAIL_FROM (e.g. "Scube Learning Portal" for sign-in codes).
-export async function sendMail({ to, cc, subject, html, fromName }) {
+export async function sendMail({ to, cc, subject, html, attachments, fromName }) {
   const address = (config.mail.from.match(/<([^>]+)>/) || [null, config.mail.from])[1];
   const from = fromName ? { name: fromName, address } : config.mail.from;
-  const message = { from, to, cc: cc || undefined, subject, html };
+  const message = { from, to, cc: cc || undefined, subject, html, attachments };
   if (mailMode === 'gmail-api') return sendWithGmailApi(message);
   if (mailMode === 'smtp') return smtp.sendMail(message);
   await consoleOnly.sendMail(message);

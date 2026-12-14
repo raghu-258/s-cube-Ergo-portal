@@ -12,6 +12,11 @@ export function nameFromEmail(email) {
   return local.split(/[._-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ') || local;
 }
 
+// Makes text safe to place inside HTML.
+export function esc(s) {
+  return String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
 export const str = (v, max) => (v == null ? '' : String(v).trim().slice(0, max));
 
 export function watchedSecs(ranges) {

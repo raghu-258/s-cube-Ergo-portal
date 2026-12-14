@@ -1,15 +1,18 @@
 import { config } from './config.js';
 import { query } from './db.js';
+import { festivalMail, festivals } from './festivals.js';
 import { sendMail } from './mail.js';
-import { HttpError } from './util.js';
+import { paragraph, pill, renderMail } from './mailLayout.js';
+import { HttpError, esc } from './util.js';
 
-// Birthday and work-anniversary emails to ALL_EMPLOYEES_EMAIL (team@), plus the dashboard feed.
+// Birthday, work-anniversary and festival emails to ALL_EMPLOYEES_EMAIL (team@), plus the dashboard feed.
 // Dates are plain calendar days in the office time zone (TIMEZONE), held as UTC-midnight Date objects.
 
 // A full year, so the dashboard always has the next celebrations to show (it picks what to display).
 const FEED_DAYS = 366;
 const ymd = (y, m, d) => new Date(Date.UTC(y, m - 1, d));
 const isoDay = (day) => day.toISOString().slice(0, 10);
+const longDate = (day) => day.toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
 export function todayInTimezone(now = new Date()) {
   const [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: config.timezone, year: 'numeric', month: '2-digit', day: '2-digit' })
@@ -58,6 +61,11 @@ export function wishesOn(day, people) {
   return out;
 }
 
+// Festivals (see festivals.js) that fall on the given day. They are for everyone, so there is no person.
+export function festivalsOn(day) {
+  return festivals.filter((f) => isSameDay(f.month, f.day, day)).map((f) => ({ key: `festival:${f.id}`, festival: f }));
+}
+
 // Upcoming dates for the dashboard: day and month only, never the birth year.
 export function celebrationsFeed(people, today = todayInTimezone()) {
   const out = [];
@@ -84,7 +92,7 @@ export async function runDailyWishes() {
   const tag = config.testRecipient ? '[TEST] ' : '';
   let sent = 0;
   const failed = [];
-  for (const w of wishesOn(day, await loadPeople())) {
+  for (const w of [...festivalsOn(day), ...wishesOn(day, await loadPeople())]) {
     try {
       await query('INSERT INTO celebration_sends (day, key) VALUES ($1, $2)', [isoDay(day), w.key]);
     } catch (e) {
@@ -92,7 +100,10 @@ export async function runDailyWishes() {
       throw e;
     }
     try {
-      await sendMail({ to, cc: config.testRecipient ? '' : w.person.email, subject: tag + w.wish.subject, html: renderWish(w.wish) });
+      const mail = w.festival
+        ? festivalMail(w.festival)
+        : { ...wishMail(w.wish), cc: config.testRecipient ? '' : w.person.email };
+      await sendMail({ ...mail, to, subject: tag + mail.subject });
       sent++;
     } catch (e) {
       await query('DELETE FROM celebration_sends WHERE day = $1 AND key = $2', [isoDay(day), w.key]);
@@ -105,39 +116,50 @@ export async function runDailyWishes() {
 
 // Sends the next real celebration right now, exactly as team@ will get it on the day, but only to one
 // test address. If nobody has saved dates yet, it sends a sample birthday and anniversary instead.
-export async function sendTestMail(to) {
+// With a festival id, it sends that festival's email instead.
+export async function sendTestMail(to, festivalId) {
   to = String(to || '').trim().toLowerCase();
   if (!config.testEmailRecipients.includes(to) && to !== config.testRecipient) {
     throw new HttpError(400, `Test emails can only go to addresses in TEST_EMAIL_RECIPIENTS (${to || 'none given'} isn't).`);
   }
-  const people = await loadPeople();
   const today = todayInTimezone();
+  if (festivalId) {
+    const f = festivals.find((x) => x.id === festivalId);
+    if (!f) throw new HttpError(400, 'That festival is not in the list.');
+    const when = longDate(nextOccurrence(f.month, f.day, today));
+    const mail = festivalMail(f, `Test email. On ${when} this goes to ${config.allEmployees} (everyone).`);
+    await sendMail({ ...mail, to, subject: `[TEST] ${mail.subject}` });
+    return { to, sent: 1, forDate: when, real: true };
+  }
+  const people = await loadPeople();
   for (let i = 0; i <= 366; i++) {
     const day = new Date(today.getTime() + i * 864e5);
     const wishes = wishesOn(day, people);
     if (!wishes.length) continue;
-    const when = day.toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const when = longDate(day);
     for (const w of wishes) {
-      await sendMail({
-        to, subject: `[TEST] ${w.wish.subject}`,
-        html: renderWish(w.wish, `Test email. On ${when} this goes to ${config.allEmployees} (everyone), with ${w.person.email} in CC.`),
-      });
+      const mail = wishMail(w.wish, `Test email. On ${when} this goes to ${config.allEmployees} (everyone), with ${w.person.email} in CC.`);
+      await sendMail({ ...mail, to, subject: `[TEST] ${mail.subject}` });
     }
     return { to, sent: wishes.length, forDate: when, real: true };
   }
-  const p = { name: 'Sample Employee', email: to, dept: 'Scube Ergo' };
+  const p = { name: 'Sample Employee', email: to, dept: 'S Cube Ergonomics' };
   const note = `Test email with sample data: nobody has saved a birthday or joining date yet. Real wishes go to ${config.allEmployees}.`;
-  await sendMail({ to, subject: `[TEST] ${birthdayWish(p).subject}`, html: renderWish(birthdayWish(p), note) });
-  await sendMail({ to, subject: `[TEST] ${anniversaryWish(p, 3).subject}`, html: renderWish(anniversaryWish(p, 3), note) });
+  for (const wish of [birthdayWish(p), anniversaryWish(p, 3)]) {
+    const mail = wishMail(wish, note);
+    await sendMail({ ...mail, to, subject: `[TEST] ${mail.subject}` });
+  }
   return { to, sent: 2, real: false };
 }
 
 // ---- email content ----
-function birthdayWish(p) {
+export function birthdayWish(p) {
   return {
+    art: { name: 'birthday', alt: 'Happy Birthday' },
     subject: `🎂 Happy Birthday, ${p.name}!`,
+    heading: `It's ${p.name}'s day!`,
     lines: [
-      `Today is <b>${esc(p.name)}</b>'s birthday.`,
+      `Today is <b>${esc(p.name)}</b>'s birthday. The best seat in the office is taken.`,
       `Please join us in wishing ${esc(p.name)} a wonderful day and a great year ahead! 🎉`,
     ],
     name: p.name,
@@ -145,11 +167,14 @@ function birthdayWish(p) {
   };
 }
 
-function anniversaryWish(p, years) {
+export function anniversaryWish(p, years) {
+  const span = `${years} year${years > 1 ? 's' : ''}`;
   return {
+    art: { name: 'anniversary', alt: 'Happy Work Anniversary' },
     subject: `🎉 Happy ${years}-year work anniversary, ${p.name}!`,
+    heading: `${p.name}: ${span} with S\u00a0Cube`,
     lines: [
-      `<b>${esc(p.name)}</b> completes <b>${years} year${years > 1 ? 's' : ''}</b> at Scube today.`,
+      `<b>${esc(p.name)}</b> completes <b>${span}</b> at S&nbsp;Cube today.`,
       'Thank you for everything you bring to the team. Here is to many more! 🙌',
     ],
     name: p.name,
@@ -157,23 +182,13 @@ function anniversaryWish(p, years) {
   };
 }
 
-function renderWish(wish, note) {
-  return `
-    ${note ? `<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto 10px;background:#fbf1d9;color:#8a6514;border-radius:8px;padding:10px 14px;font-size:13px">${esc(note)}</div>` : ''}
-    <div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;border:1px solid #e6e9e7;border-radius:12px;overflow:hidden">
-      <div style="background:#203f42;color:#ffffff;padding:28px 28px 22px">
-        <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#a8dfce">Scube celebrations</div>
-        <div style="font-size:26px;font-weight:bold;margin-top:8px">${esc(wish.subject)}</div>
-        ${wish.dept ? `<div style="display:inline-block;margin-top:12px;background:rgba(168,223,206,.18);border:1px solid rgba(168,223,206,.45);color:#d6f2e9;border-radius:999px;padding:4px 12px;font-size:13px">Department: <b style="color:#ffffff">${esc(wish.dept)}</b></div>` : ''}
-      </div>
-      <div style="padding:24px 28px;color:#18212b;font-size:15px;line-height:1.6">
-        ${wish.lines.map((l) => `<p style="margin:0 0 12px">${l}</p>`).join('')}
-        <p style="margin:0;color:#76838a;font-size:13px">Reply-all to send ${esc(String(wish.name).split(' ')[0])} your wishes.</p>
-        ${config.portalUrl ? `<p style="margin:18px 0 0"><a href="${esc(config.portalUrl)}" style="color:#19776f">Open the Scube portal</a></p>` : ''}
-      </div>
-    </div>`;
-}
+export const wishMail = (wish, note) => renderMail({
+  ...wish, note,
+  preview: `Reply-all to send ${firstName(wish.name)} your wishes.`,
+  body: (wish.dept ? pill(`Department: <b>${esc(wish.dept)}</b>`) : '')
+    + wish.lines.map(paragraph).join('')
+    + paragraph(`<span style="color:#5d6b69;font-size:14px">Reply-all to send ${esc(firstName(wish.name))} your wishes.</span>`),
+  signOff: ['With warm wishes,', 'Team S Cube'],
+});
 
-function esc(s) {
-  return String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-}
+const firstName = (name) => String(name).split(' ')[0];
