@@ -32,7 +32,7 @@ export async function sendLoginCode(email) {
   const { rows: [saved] } = await query('INSERT INTO login_codes (email, code_hash, expires_at) VALUES ($1, $2, $3) RETURNING id',
     [email, hashCode(email, code), new Date(Date.now() + CODE_MINUTES * 60e3)]);
   try {
-    await sendMail({ ...codeMail(code), to: email, fromName: 'S Cube Employee Portal' });
+    await sendMail({ ...codeMail(code), to: email, fromName: 'S Cube Ergonomics Employee Portal' });
   } catch (e) {
     console.error('Could not send sign-in code to', email, e.message);
     await query('DELETE FROM login_codes WHERE id = $1', [saved.id]); // so they can retry straight away
@@ -74,12 +74,12 @@ export function rateLimit(max, windowMs) {
 
 // No picture here on purpose: the code should arrive fast and be the first thing people see.
 export const codeMail = (code, note) => renderMail({
-  subject: `${code} is your S Cube Employee Portal sign-in code`,
+  subject: `${code} is your S Cube Ergonomics Employee Portal sign-in code`,
   preview: `It expires in ${CODE_MINUTES} minutes.`,
   heading: 'Your sign-in code',
   note,
   signUp: false,
-  body: `${paragraph('Enter this code on the sign-in page of the S&nbsp;Cube Employee Portal:')}
+  body: `${paragraph('Enter this code on the sign-in page of the S&nbsp;Cube Ergonomics Employee Portal:')}
     <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:8px auto 22px"><tr>
       <td align="center" bgcolor="#e6f4f3" style="border-radius:12px;padding:18px 26px 18px 36px;color:#0c7570;font-size:42px;line-height:1.1;font-weight:bold;letter-spacing:10px;white-space:nowrap">${code}</td>
     </tr></table>

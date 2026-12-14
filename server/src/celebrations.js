@@ -174,9 +174,9 @@ export function anniversaryWish(p, years) {
   return {
     art: { name: 'anniversary', alt: 'Happy Work Anniversary' },
     subject: `🎉 Happy ${years}-year work anniversary, ${p.name}!`,
-    heading: `${p.name}: ${span} with S\u00a0Cube`,
+    heading: `${p.name}: ${span} with S\u00a0Cube Ergonomics`,
     lines: [
-      `<b>${esc(p.name)}</b> completes <b>${span}</b> at S&nbsp;Cube today.`,
+      `<b>${esc(p.name)}</b> completes <b>${span}</b> at S&nbsp;Cube Ergonomics today.`,
       'Thank you for everything you bring to the team. Here is to many more! 🙌',
     ],
     name: p.name,
@@ -190,7 +190,7 @@ export const wishMail = (wish, note) => renderMail({
   body: (wish.dept ? pill(`Department: <b>${esc(wish.dept)}</b>`) : '')
     + wish.lines.map(paragraph).join('')
     + paragraph(`<span style="color:#5d6b69;font-size:14px">Reply-all to send ${esc(firstName(wish.name))} your wishes.</span>`),
-  signOff: ['With warm wishes,', 'Team S Cube'],
+  signOff: ['With warm wishes,', 'Team S Cube Ergonomics'],
 });
 
 const firstName = (name) => String(name).split(' ')[0];
