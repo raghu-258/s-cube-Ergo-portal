@@ -78,7 +78,7 @@ export const codeMail = (code, note) => renderMail({
   preview: `It expires in ${CODE_MINUTES} minutes.`,
   heading: 'Your sign-in code',
   note,
-  link: false,
+  signUp: false,
   body: `${paragraph('Enter this code on the sign-in page of the S&nbsp;Cube Employee Portal:')}
     <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:8px auto 22px"><tr>
       <td align="center" bgcolor="#e6f4f3" style="border-radius:12px;padding:18px 26px 18px 36px;color:#0c7570;font-size:42px;line-height:1.1;font-weight:bold;letter-spacing:10px;white-space:nowrap">${code}</td>

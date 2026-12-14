@@ -108,6 +108,15 @@ gcloud scheduler jobs create http daily-wishes --location=asia-southeast1 \
   --headers="X-Cron-Secret=$(gcloud secrets versions access latest --secret=cron-secret)"
 ```
 
+Festival emails go out at midnight. This second job sends only those; the 8 AM job is the backup if it fails.
+
+```bash
+gcloud scheduler jobs create http festival-wishes --location=asia-southeast1 \
+  --schedule="0 0 * * *" --time-zone="Asia/Kolkata" \
+  --uri="https://YOUR-URL/api/cron/daily-wishes?only=festivals" --http-method=POST \
+  --headers="X-Cron-Secret=$(gcloud secrets versions access latest --secret=cron-secret)"
+```
+
 ### 6. Test, then go live
 
 1. Open the portal and sign in with an emailed code.
@@ -167,6 +176,6 @@ Settings and secrets are kept.
 - **Celebrations:** employees add their birthday (day and month only) and joining date under **My profile**.
   Each morning the job emails `team@` for every birthday and work anniversary that day, with the person in CC.
   It never sends the same wish twice in a day.
-- **Festivals:** the same job emails `team@` on each festival in `server/src/festivals.js` (Christmas, 25 December).
+- **Festivals:** a midnight job emails `team@` on each festival in `server/src/festivals.js` (Christmas, 25 December).
   To add one with a fixed date, add an entry there and its artwork in `server/assets/email`.
 - **Email design:** every email (sign-in codes, celebrations, festivals) uses the layout in `server/src/mailLayout.js`. Admins can preview each one with **Send test email**.
