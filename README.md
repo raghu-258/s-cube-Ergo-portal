@@ -176,6 +176,6 @@ Settings and secrets are kept.
 - **Celebrations:** employees add their birthday (day and month only) and joining date under **My profile**.
   Each morning the job emails `team@` for every birthday and work anniversary that day, with the person in CC.
   It never sends the same wish twice in a day.
-- **Festivals:** a midnight job emails `team@` on each festival in `server/src/festivals.js` (Christmas, 25 December).
+- **Festivals:** a midnight job emails `team@` on each festival in `server/src/festivals.js` (Christmas, and New Year 2027).
   To add one with a fixed date, add an entry there and its artwork in `server/assets/email`.
 - **Email design:** every email (sign-in codes, celebrations, festivals) uses the layout in `server/src/mailLayout.js`. Admins can preview each one with **Send test email**.

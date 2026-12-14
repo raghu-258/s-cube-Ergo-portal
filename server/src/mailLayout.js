@@ -4,7 +4,7 @@ import { esc } from './util.js';
 
 // The one design every portal email uses. Built from tables and inline styles, which every email app
 // (including Outlook) understands. It fills the full width of the window; only the text is kept to a
-// readable width in the middle.
+// readable width in the middle, unless the email asks for fullWidth.
 //
 // Artwork lives in server/assets/email as NAME-wide.jpg (2400 px wide) and NAME.jpg (1200 px wide, taller,
 // for phones). It travels inside the email. The .svg files are the editable originals (lettering: Gabriola font).
@@ -53,8 +53,9 @@ function artwork({ name, alt }) {
 //   body     HTML (escape anything people typed)
 //   signOff  optional [line, name]
 //   note     optional yellow strip at the top, used on test emails
+//   fullWidth  let the text run the full width of the window too
 //   signUp   footer line inviting people to add their dates in the portal (needs PORTAL_URL)
-export function renderMail({ subject, preview = '', art, heading, body, signOff, note = '', signUp = true }) {
+export function renderMail({ subject, preview = '', art, heading, body, signOff, note = '', fullWidth = false, signUp = true }) {
   const top = art ? artwork(art) : { html: '', attachments: [] };
   const html = `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title>
@@ -71,9 +72,9 @@ export function renderMail({ subject, preview = '', art, heading, body, signOff,
   ${note ? `<tr><td align="center" style="${FONT};background:#fbf1d9;color:#7a5710;padding:10px 16px;font-size:13px;line-height:1.5">${esc(note)}</td></tr>` : ''}
   ${art ? top.html : `<tr><td align="center" bgcolor="${DARK}" style="${FONT};padding:34px 20px;color:#ffffff;font-size:30px;line-height:1.2;font-weight:bold">${esc(heading)}</td></tr>`}
   <tr><td align="center" style="padding:0 20px">
-    <table role="presentation" width="640" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:640px">
+    <table role="presentation" width="${fullWidth ? '100%' : 640}" cellpadding="0" cellspacing="0" border="0" style="width:100%${fullWidth ? '' : ';max-width:640px'}">
       ${art ? `<tr><td align="center" style="${FONT};padding:12px 0 0;color:${DARK};font-size:32px;line-height:1.2;font-weight:bold">${esc(heading)}</td></tr>` : ''}
-      <tr><td align="center" style="${FONT};padding:${art ? 16 : 30}px 0 ${signOff ? 0 : 22}px;color:#33413f;font-size:17px;line-height:1.6">${body}</td></tr>
+      <tr><td align="center" style="${FONT};padding:${art ? 16 : 30}px 0 ${signOff ? 0 : 22}px;color:#33413f;font-size:${fullWidth ? 18 : 17}px;line-height:1.6">${body}</td></tr>
       ${signOff ? `<tr><td align="center" style="${FONT};padding:14px 0 30px;color:#33413f;font-size:16px;line-height:1.5">${esc(signOff[0])}<br><b style="color:${DARK};font-size:20px">${esc(signOff[1])}</b></td></tr>` : ''}
     </table>
   </td></tr>

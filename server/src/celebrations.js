@@ -63,7 +63,7 @@ export function wishesOn(day, people) {
 
 // Festivals (see festivals.js) that fall on the given day. They are for everyone, so there is no person.
 export function festivalsOn(day) {
-  return festivals.filter((f) => isSameDay(f.month, f.day, day)).map((f) => ({ key: `festival:${f.id}`, festival: f }));
+  return festivals.filter((f) => isSameDay(f.month, f.day, day) && (!f.year || f.year === day.getUTCFullYear())).map((f) => ({ key: `festival:${f.id}`, festival: f }));
 }
 
 // Upcoming dates for the dashboard: day and month only, never the birth year.
@@ -128,7 +128,7 @@ export async function sendTestMail(to, festivalId) {
   if (festivalId) {
     const f = festivals.find((x) => x.id === festivalId);
     if (!f) throw new HttpError(400, 'That festival is not in the list.');
-    const when = longDate(nextOccurrence(f.month, f.day, today));
+    const when = longDate(f.year ? onYear(f.month, f.day, f.year) : nextOccurrence(f.month, f.day, today));
     const mail = festivalMail(f, `Test email. On ${when} this goes to ${config.allEmployees} (everyone).`);
     await sendMail({ ...mail, to, subject: `[TEST] ${mail.subject}` });
     return { to, sent: 1, forDate: when, real: true };
