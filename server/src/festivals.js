@@ -14,13 +14,13 @@ export const festivals = [
     month: 12,
     day: 25,
     subject: "🎄 Merry Christmas! Sit back, you've earned it",
-    preview: 'A little Christmas cheer from all of us at S Cube.',
+    preview: 'A little Christmas cheer from all of us at S Cube Ergonomics.',
     art: { name: 'christmas', alt: 'Merry Christmas' },
     accent: '#b4432f',
     heading: "Sit back. You've earned it.",
     lines: [
       'All year, you help people sit better, work better and feel better. Today, we hope you get to do the same.',
-      'Thank you for the care, the ideas and the good humour you bring to S&nbsp;Cube. Wishing you and your family a warm and very merry Christmas.',
+      'Thank you for the care, the ideas and the good humour you bring to S&nbsp;Cube Ergonomics. Wishing you and your family a warm and very merry Christmas.',
     ],
     panel: {
       title: 'Recommended settings for today',
@@ -31,7 +31,7 @@ export const festivals = [
         ['🎁', 'Worries', 'Out of reach'],
       ],
     },
-    signOff: ['With warm wishes,', 'Team S Cube'],
+    signOff: ['With warm wishes,', 'Team S Cube Ergonomics'],
   },
 ];
 
