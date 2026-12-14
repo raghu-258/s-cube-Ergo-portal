@@ -1,6 +1,6 @@
 import { panel, paragraph, renderMail } from './mailLayout.js';
 
-// Festival emails: one email to everyone (ALL_EMPLOYEES_EMAIL) on the morning of the festival.
+// Festival emails: one email to everyone (ALL_EMPLOYEES_EMAIL) at midnight as the festival begins.
 // To add a festival with a fixed date, add an entry here and its artwork in server/assets/email.
 //   id        unique and permanent: it is the key that stops the same email going out twice
 //   art       artwork name (see mailLayout.js) and the text shown while images are blocked

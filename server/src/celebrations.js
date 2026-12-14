@@ -86,13 +86,15 @@ export function celebrationsFeed(people, today = todayInTimezone()) {
 
 // The daily job (Cloud Scheduler calls POST /api/cron/daily-wishes around 8 AM).
 // Each wish is recorded before sending, so a repeated run on the same day sends nothing twice.
-export async function runDailyWishes() {
+// festivalsOnly is the midnight run. The 8 AM run covers festivals too, so it retries one that failed at midnight.
+export async function runDailyWishes({ festivalsOnly = false } = {}) {
   const day = todayInTimezone();
   const to = config.testRecipient || config.allEmployees;
   const tag = config.testRecipient ? '[TEST] ' : '';
   let sent = 0;
   const failed = [];
-  for (const w of [...festivalsOn(day), ...wishesOn(day, await loadPeople())]) {
+  const wishes = festivalsOnly ? festivalsOn(day) : [...festivalsOn(day), ...wishesOn(day, await loadPeople())];
+  for (const w of wishes) {
     try {
       await query('INSERT INTO celebration_sends (day, key) VALUES ($1, $2)', [isoDay(day), w.key]);
     } catch (e) {

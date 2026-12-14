@@ -53,7 +53,8 @@ function artwork({ name, alt }) {
 //   body     HTML (escape anything people typed)
 //   signOff  optional [line, name]
 //   note     optional yellow strip at the top, used on test emails
-export function renderMail({ subject, preview = '', art, heading, body, signOff, note = '', link = true }) {
+//   signUp   footer line inviting people to add their dates in the portal (needs PORTAL_URL)
+export function renderMail({ subject, preview = '', art, heading, body, signOff, note = '', signUp = true }) {
   const top = art ? artwork(art) : { html: '', attachments: [] };
   const html = `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title>
@@ -76,7 +77,7 @@ export function renderMail({ subject, preview = '', art, heading, body, signOff,
       ${signOff ? `<tr><td align="center" style="${FONT};padding:14px 0 30px;color:#33413f;font-size:16px;line-height:1.5">${esc(signOff[0])}<br><b style="color:${DARK};font-size:20px">${esc(signOff[1])}</b></td></tr>` : ''}
     </table>
   </td></tr>
-  <tr><td align="center" bgcolor="${DARK}" style="${FONT};padding:18px 20px;color:#d6ebe7;font-size:13px;line-height:1.5">S&nbsp;Cube Ergonomics${link && config.portalUrl ? ` &nbsp;|&nbsp; <a href="${esc(config.portalUrl)}" style="color:#ffffff">Open the employee portal</a>` : ''}</td></tr>
+  <tr><td align="center" bgcolor="${DARK}" style="${FONT};padding:18px 20px;color:#d6ebe7;font-size:13px;line-height:1.5">S&nbsp;Cube Ergonomics${signUp && config.portalUrl ? `<br><span style="font-size:12px">Please sign up for your greetings through <a href="${esc(config.portalUrl)}" style="color:#ffffff;white-space:nowrap">${esc(config.portalUrl.replace(/^https?:\/\/|\/+$/g, ''))}</a></span>` : ''}</td></tr>
 </table>
 </body></html>`;
   return { subject, html, attachments: top.attachments };

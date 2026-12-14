@@ -146,7 +146,8 @@ api.post('/cron/daily-wishes', async (req, res) => {
   if (!config.cronSecret || given.length !== expected.length || !timingSafeEqual(given, expected)) {
     throw new HttpError(403, 'Forbidden.');
   }
-  res.json(await runDailyWishes());
+  // ?only=festivals is the midnight run; birthdays and anniversaries wait for the 8 AM one.
+  res.json(await runDailyWishes({ festivalsOnly: req.query.only === 'festivals' }));
 });
 
 api.use(requirePortalHeader);
