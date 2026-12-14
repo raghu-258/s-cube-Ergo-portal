@@ -56,6 +56,7 @@ function TestMailModal() {
   const { me, data, sendTestMail, closeModal, toast } = usePortal();
   const allowed = data.testEmailRecipients || [];
   const [email, setEmail] = useState(allowed.includes(me.email) ? me.email : allowed[0] || me.email);
+  const [festival, setFestival] = useState(''); // '' = the next birthday or anniversary
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -64,7 +65,7 @@ function TestMailModal() {
     setBusy(true);
     setError('');
     try {
-      const res = await sendTestMail(email.trim().toLowerCase());
+      const res = await sendTestMail(email.trim().toLowerCase(), festival);
       closeModal();
       toast(res.real ? `Sent the ${res.forDate} celebration to ${res.to} as a test` : `No saved dates yet, so sample test emails were sent to ${res.to}`);
     } catch (err) {
@@ -77,7 +78,14 @@ function TestMailModal() {
     <>
       <ModalHeader eyebrow="Celebrations" title="Send a test email" />
       <form onSubmit={submit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <p className="muted">Sends the next upcoming birthday or work anniversary right now, exactly as everyone will get it on the day, but marked [TEST] and only to the address below. If nobody has saved dates yet, it sends samples.</p>
+        <p className="muted">Sends the email right now, exactly as everyone will get it on the day, but marked [TEST] and only to the address below. If nobody has saved a birthday or joining date yet, the first option sends samples.</p>
+        <div className="field">
+          <label htmlFor="test-kind">Email</label>
+          <select id="test-kind" value={festival} onChange={(e) => setFestival(e.target.value)}>
+            <option value="">Next birthday or work anniversary</option>
+            {(data.festivals || []).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+          </select>
+        </div>
         <div className="field">
           <label htmlFor="test-email">Send to</label>
           {allowed.length

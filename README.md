@@ -1,7 +1,7 @@
 # S Cube Employee Portal
 
 The S Cube company portal for employees: AI video training courses, with per-person watch progress, an admin dashboard,
-and birthday & work-anniversary emails to the whole company.
+and birthday, work-anniversary & festival emails to the whole company.
 
 | Part | Technology | Where it runs |
 |---|---|---|
@@ -99,7 +99,7 @@ The deploy prints the service URL, e.g. `https://scube-portal-xxxxx.asia-southea
    gcloud run services update scube-portal --region=asia-southeast1 --update-env-vars=PORTAL_URL=https://YOUR-URL
    ```
 
-### 5. Daily birthday & anniversary job
+### 5. Daily birthday, anniversary & festival job
 
 ```bash
 gcloud scheduler jobs create http daily-wishes --location=asia-southeast1 \
@@ -167,3 +167,6 @@ Settings and secrets are kept.
 - **Celebrations:** employees add their birthday (day and month only) and joining date under **My profile**.
   Each morning the job emails `team@` for every birthday and work anniversary that day, with the person in CC.
   It never sends the same wish twice in a day.
+- **Festivals:** the same job emails `team@` on each festival in `server/src/festivals.js` (Christmas, 25 December).
+  To add one with a fixed date, add an entry there and its artwork in `server/assets/email`.
+- **Email design:** every email (sign-in codes, celebrations, festivals) uses the layout in `server/src/mailLayout.js`. Admins can preview each one with **Send test email**.

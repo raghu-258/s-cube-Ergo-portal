@@ -2,6 +2,7 @@ import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { config } from './config.js';
 import { query } from './db.js';
 import { sendMail } from './mail.js';
+import { paragraph, renderMail } from './mailLayout.js';
 import { HttpError } from './util.js';
 
 // Email sign-in: a 6-digit code sent to the person's @scube-ergo.com address.
@@ -31,7 +32,7 @@ export async function sendLoginCode(email) {
   const { rows: [saved] } = await query('INSERT INTO login_codes (email, code_hash, expires_at) VALUES ($1, $2, $3) RETURNING id',
     [email, hashCode(email, code), new Date(Date.now() + CODE_MINUTES * 60e3)]);
   try {
-    await sendMail({ to: email, fromName: 'S Cube Employee Portal', subject: `${code} is your S Cube Employee Portal sign-in code`, html: renderCode(code) });
+    await sendMail({ ...codeMail(code), to: email, fromName: 'S Cube Employee Portal' });
   } catch (e) {
     console.error('Could not send sign-in code to', email, e.message);
     await query('DELETE FROM login_codes WHERE id = $1', [saved.id]); // so they can retry straight away
@@ -71,17 +72,17 @@ export function rateLimit(max, windowMs) {
   };
 }
 
-function renderCode(code) {
-  return `
-    <div style="font-family:Arial,Helvetica,sans-serif;max-width:480px;margin:0 auto;border:1px solid #e6e9e7;border-radius:12px;overflow:hidden">
-      <div style="background:#203f42;color:#ffffff;padding:24px 28px">
-        <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#a8dfce">S Cube Employee Portal</div>
-        <div style="font-size:22px;font-weight:bold;margin-top:8px">Your sign-in code</div>
-      </div>
-      <div style="padding:24px 28px;color:#18212b;font-size:15px;line-height:1.6">
-        <p style="margin:0 0 16px">Enter this code on the sign-in page:</p>
-        <div style="font-size:34px;font-weight:bold;letter-spacing:8px;background:#eaf4f1;color:#19776f;border-radius:10px;padding:14px 0;text-align:center">${code}</div>
-        <p style="margin:16px 0 0;color:#76838a;font-size:13px">It expires in ${CODE_MINUTES} minutes. If you didn’t try to sign in, you can ignore this email. Never share this code with anyone.</p>
-      </div>
-    </div>`;
-}
+// No picture here on purpose: the code should arrive fast and be the first thing people see.
+export const codeMail = (code, note) => renderMail({
+  subject: `${code} is your S Cube Employee Portal sign-in code`,
+  preview: `It expires in ${CODE_MINUTES} minutes.`,
+  heading: 'Your sign-in code',
+  note,
+  link: false,
+  body: `${paragraph('Enter this code on the sign-in page of the S&nbsp;Cube Employee Portal:')}
+    <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:8px auto 22px"><tr>
+      <td align="center" bgcolor="#e6f4f3" style="border-radius:12px;padding:18px 26px 18px 36px;color:#0c7570;font-size:42px;line-height:1.1;font-weight:bold;letter-spacing:10px;white-space:nowrap">${code}</td>
+    </tr></table>
+    ${paragraph(`It expires in <b>${CODE_MINUTES} minutes</b>. Never share this code with anyone.`)}
+    ${paragraph('<span style="color:#5d6b69;font-size:14px">If you didn’t try to sign in, you can ignore this email.</span>')}`,
+});
