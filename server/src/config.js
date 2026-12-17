@@ -16,7 +16,10 @@ const mailReady = !!(env.SMTP_USER && env.SMTP_PASS) || !!(env.GMAIL_CLIENT_ID &
 export const config = {
   production,
   port: Number(env.PORT) || 8080,
+  // Main company domain: shown in examples like name@scube-ergo.com.
   domain: (env.ALLOWED_DOMAIN || 'scube-ergo.com').toLowerCase(),
+  // Anyone whose email domain starts with this can sign in (scube-ergo.com, scube.in, ...).
+  domainPrefix: (env.ALLOWED_DOMAIN_PREFIX || 'scube').toLowerCase(),
   googleClientId: env.GOOGLE_CLIENT_ID || '',
   sessionSecret: env.SESSION_SECRET || '',
   // "memory" runs an in-memory database for local development (data is lost on restart).
@@ -56,6 +59,12 @@ export const config = {
     refreshToken: env.GMAIL_REFRESH_TOKEN || '',
   },
 };
+
+// True when the email's domain (or a bare domain) starts with the allowed prefix.
+export function allowedDomain(emailOrDomain) {
+  const domain = String(emailOrDomain || '').toLowerCase().split('@').pop();
+  return !!config.domainPrefix && domain.startsWith(config.domainPrefix) && domain.includes('.');
+}
 
 const missing = [];
 if (production) {

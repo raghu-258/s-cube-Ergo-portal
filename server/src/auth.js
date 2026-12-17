@@ -2,7 +2,7 @@ import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { OAuth2Client } from 'google-auth-library';
 import jwt from 'jsonwebtoken';
-import { config } from './config.js';
+import { allowedDomain, config } from './config.js';
 import { query } from './db.js';
 import { HttpError, nameFromEmail } from './util.js';
 
@@ -19,8 +19,9 @@ export async function verifyGoogleCredential(credential) {
     throw new HttpError(401, 'Google sign-in failed. Please try again.');
   }
   const email = String(payload.email || '').toLowerCase();
-  if (!payload.email_verified || payload.hd !== config.domain || email.split('@')[1] !== config.domain) {
-    throw new HttpError(403, `Only @${config.domain} Google Workspace accounts can sign in.`);
+  // hd is set only for Workspace accounts; personal Gmail has none.
+  if (!payload.email_verified || !allowedDomain(payload.hd) || email.split('@')[1] !== String(payload.hd).toLowerCase()) {
+    throw new HttpError(403, `Only @${config.domainPrefix}… Google Workspace accounts can sign in.`);
   }
   return { email, name: payload.name || nameFromEmail(email), picture: payload.picture || null };
 }

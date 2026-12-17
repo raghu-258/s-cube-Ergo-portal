@@ -1,11 +1,11 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
-import { config } from './config.js';
+import { allowedDomain, config } from './config.js';
 import { query } from './db.js';
 import { sendMail } from './mail.js';
 import { paragraph, renderMail } from './mailLayout.js';
 import { HttpError } from './util.js';
 
-// Email sign-in: a 6-digit code sent to the person's @scube-ergo.com address.
+// Email sign-in: a 6-digit code sent to the person's company address (any domain starting with "scube").
 export const CODE_MINUTES = 10;
 export const RESEND_SECONDS = 60;
 const MAX_ATTEMPTS = 5;
@@ -15,7 +15,7 @@ const hashCode = (email, code) => createHmac('sha256', config.sessionSecret).upd
 export function companyEmail(raw) {
   const email = String(raw || '').trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, `Enter your full work email, like name@${config.domain}.`);
-  if (email.split('@')[1] !== config.domain) throw new HttpError(403, `Only @${config.domain} accounts can sign in.`);
+  if (!allowedDomain(email)) throw new HttpError(403, `Only @${config.domainPrefix}… company email addresses can sign in.`);
   return email;
 }
 
