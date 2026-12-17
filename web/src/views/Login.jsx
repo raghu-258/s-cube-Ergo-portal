@@ -24,6 +24,12 @@ function loadGsi() {
   });
 }
 
+// Any domain starting with the prefix ("scube") is a company domain. The server checks it again.
+const companyDomain = (email, prefix) => {
+  const d = email.split('@')[1] || '';
+  return d.startsWith(prefix) && d.includes('.');
+};
+
 export function Login() {
   const { config } = usePortal();
   const domain = config ? config.domain : 'scube-ergo.com';
@@ -72,7 +78,8 @@ export function Login() {
 
 // Admins who set a password on My profile can sign in with it instead of an emailed code.
 function PasswordSignIn({ domain, email: startEmail, onBack }) {
-  const { signInPassword } = usePortal();
+  const { config, signInPassword } = usePortal();
+  const prefix = (config && config.domainPrefix) || 'scube';
   const [email, setEmail] = useState(startEmail || '');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
@@ -84,7 +91,7 @@ function PasswordSignIn({ domain, email: startEmail, onBack }) {
     setError('');
     const clean = email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) return setError(`Enter your full work email, like name@${domain}.`);
-    if (clean.split('@')[1] !== domain) return setError(`Only @${domain} accounts can sign in.`);
+    if (!companyDomain(clean, prefix)) return setError(`Only @${prefix}… company email addresses can sign in.`);
     if (!password) return setError('Enter your password.');
     setBusy(true);
     try {
@@ -124,7 +131,8 @@ function PasswordSignIn({ domain, email: startEmail, onBack }) {
 
 // Step 1: work email → Continue (a 6-digit code is emailed). Step 2: enter the code.
 function EmailCodeSignIn({ domain }) {
-  const { requestCode, verifyCode } = usePortal();
+  const { config, requestCode, verifyCode } = usePortal();
+  const prefix = (config && config.domainPrefix) || 'scube';
   const [step, setStep] = useState('email');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -145,7 +153,7 @@ function EmailCodeSignIn({ domain }) {
     setError('');
     const clean = email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) return setError(`Enter your full work email, like name@${domain}.`);
-    if (clean.split('@')[1] !== domain) return setError(`Only @${domain} accounts can sign in.`);
+    if (!companyDomain(clean, prefix)) return setError(`Only @${prefix}… company email addresses can sign in.`);
     setBusy(true);
     try {
       const res = await requestCode(clean);
@@ -236,7 +244,7 @@ function GoogleButton() {
       if (cancelled || !button.current) return;
       window.google.accounts.id.initialize({
         client_id: config.googleClientId,
-        hd: config.domain, // only offers accounts on our Workspace domain; the server checks it again
+        // No hd hint: it takes one domain only, and we accept every scube… domain. The server checks it.
         callback: (res) => signInGoogle(res.credential).catch((e) => setError(e.message)),
       });
       window.google.accounts.id.renderButton(button.current, { theme: 'outline', size: 'large', text: 'continue_with', width: 320 });

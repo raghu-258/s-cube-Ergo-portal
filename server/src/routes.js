@@ -161,7 +161,7 @@ api.get('/health', async (_req, res) => {
 });
 
 api.get('/config', (_req, res) => {
-  res.json({ domain: config.domain, googleClientId: config.googleClientId, otpLogin: config.otpLogin });
+  res.json({ domain: config.domain, domainPrefix: config.domainPrefix, googleClientId: config.googleClientId, otpLogin: config.otpLogin });
 });
 
 api.post('/auth/google', async (req, res) => {
