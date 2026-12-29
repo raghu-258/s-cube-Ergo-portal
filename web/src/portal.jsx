@@ -237,6 +237,12 @@ export function PortalProvider({ children }) {
       }));
       api(`/lectures/${lid}/duration`, { method: 'POST', body: { secs } }).catch(() => {});
     },
+    // Admin changes to announcements, policies, holidays and page content; then everything reloads.
+    saveContent: async (method, path, body) => {
+      const result = await api(path, { method, body });
+      setData(withTones(await api('/bootstrap')));
+      return result;
+    },
     videoUrl: (lid) => api(`/lectures/${lid}/video`).then((r) => r.url),
     sendTestMail: (email, festival) => api('/celebrations/test', { method: 'POST', body: { email, festival } }),
   }), [load]);

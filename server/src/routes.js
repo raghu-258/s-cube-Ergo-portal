@@ -7,6 +7,7 @@ import {
 import { festivals } from './festivals.js';
 import { celebrationsFeed, loadPeople, runDailyWishes, sendTestMail, todayInTimezone } from './celebrations.js';
 import { config } from './config.js';
+import { content, loadContent } from './content.js';
 import { query, tx } from './db.js';
 import { companyEmail, rateLimit, sendLoginCode, verifyLoginCode } from './otp.js';
 import * as storage from './storage.js';
@@ -218,7 +219,7 @@ api.get('/bootstrap', requireUser, async (req, res) => {
   }
   const activeLp = `FROM lecture_progress lp JOIN lectures l ON l.id = lp.lecture_id JOIN courses c ON c.id = l.course_id
     WHERE l.removed_at IS NULL AND c.removed_at IS NULL`;
-  const [users, courses, lectures, watchedRows, mine, doneRows, events, people] = await Promise.all([
+  const [users, courses, lectures, watchedRows, mine, doneRows, events, people, site] = await Promise.all([
     query('SELECT id, name, email, dept, role, birthday_month, birthday_day, joined_on, last_active FROM users ORDER BY name'),
     query('SELECT * FROM courses WHERE removed_at IS NULL ORDER BY published_at'),
     lecturesByCourse(),
@@ -236,6 +237,7 @@ api.get('/bootstrap', requireUser, async (req, res) => {
                WHERE c.removed_at IS NULL ORDER BY e.at DESC LIMIT 60`)
       : { rows: [] },
     loadPeople(),
+    loadContent(),
   ]);
 
   // progress[user][course] = { watched (seconds), last, done }, plus lectures (your own only).
@@ -274,6 +276,9 @@ api.get('/bootstrap', requireUser, async (req, res) => {
     celebrations: celebrationsFeed(people),
     testEmailRecipients: admin ? config.testEmailRecipients : [],
     festivals: admin ? festivals.map((f) => ({ id: f.id, name: f.name })) : [],
+    // Festivals on the dashboard calendar (year is set only for one-year festivals).
+    calendarFestivals: festivals.map((f) => ({ name: f.name, month: f.month, day: f.day, year: f.year || null })),
+    content: site,
   });
 });
 
@@ -526,6 +531,9 @@ api.put('/local-files/:key', requireAdmin, async (req, res) => {
 api.get('/local-files/:key', requireUser, (req, res) => {
   storage.sendLocal(req.params.key, res);
 });
+
+// ---- announcements, HR policies, holidays, page content ----
+api.use(requireUser, content);
 
 api.use((_req, _res) => {
   throw new HttpError(404, 'Not found.');

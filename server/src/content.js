@@ -1,0 +1,204 @@
+import express from 'express';
+import { requireAdmin } from './auth.js';
+import { query, tx } from './db.js';
+import { HttpError, str } from './util.js';
+
+// Dashboard and information pages: announcements, HR policies, holidays, and editable page content
+// (leadership message, About S Cube, locations, quick links). Everyone reads; only admins change.
+export const content = express.Router();
+
+const ALL = 'All';
+const MAX_HOLIDAYS_PER_IMPORT = 1000;
+
+// ---- shapes sent to the browser ----
+const announcementOut = (a) => ({
+  id: String(a.id), title: a.title, body: a.body, pinned: a.pinned, at: new Date(a.created_at).getTime(),
+});
+const policyOut = (p) => ({
+  id: String(p.id), title: p.title, category: p.category, summary: p.summary, body: p.body, link: p.link || null,
+  updatedAt: new Date(p.updated_at).getTime(),
+});
+const holidayOut = (h) => ({ id: String(h.id), day: h.day, name: h.name, location: h.location });
+
+// What each editable block holds when nobody has saved it yet.
+const DEFAULTS = {
+  leadership: { message: '', name: '', title: '' },
+  about: {
+    text: 'S Cube Ergonomics is the official Humanscale partner in India, helping people sit better, work better and feel better.\n\nWe work from offices in Bengaluru, Hyderabad and Pune.',
+  },
+  locations: [
+    { city: 'Bengaluru', address: '', phone: '', email: '', map: '' },
+    { city: 'Hyderabad', address: '', phone: '', email: '', map: '' },
+    { city: 'Pune', address: '', phone: '', email: '', map: '' },
+  ],
+  quicklinks: [],
+};
+
+const webLink = (v) => {
+  const s = str(v, 500);
+  if (!s) return '';
+  if (!/^https?:\/\/[^\s]+$/i.test(s)) throw new HttpError(400, `“${s.slice(0, 60)}” isn’t a web link. Links start with https://`);
+  return s;
+};
+
+// Checks and cleans what an admin saves in each block.
+const CLEAN = {
+  leadership: (v) => ({ message: str(v.message, 1500), name: str(v.name, 80), title: str(v.title, 80) }),
+  about: (v) => ({ text: str(v.text, 6000) }),
+  locations: (v) => {
+    if (!Array.isArray(v) || v.length > 20) throw new HttpError(400, 'Add up to 20 locations.');
+    return v.map((l) => ({
+      city: str(l.city, 60), address: str(l.address, 400), phone: str(l.phone, 60), email: str(l.email, 120), map: webLink(l.map),
+    })).filter((l) => l.city);
+  },
+  quicklinks: (v) => {
+    if (!Array.isArray(v) || v.length > 12) throw new HttpError(400, 'Add up to 12 links.');
+    return v.map((l) => ({ label: str(l.label, 60), url: webLink(l.url) })).filter((l) => l.label && l.url);
+  },
+};
+
+// Everything the dashboard and the information pages show, for /bootstrap.
+export async function loadContent() {
+  const [ann, pol, hol, site] = await Promise.all([
+    query('SELECT * FROM announcements WHERE removed_at IS NULL ORDER BY created_at DESC LIMIT 100'),
+    query('SELECT * FROM policies WHERE removed_at IS NULL ORDER BY category, title'),
+    query('SELECT * FROM holidays ORDER BY day, name'),
+    query('SELECT key, value FROM site_content'),
+  ]);
+  const saved = Object.fromEntries(site.rows.map((r) => [r.key, JSON.parse(r.value)]));
+  return {
+    announcements: ann.rows.map(announcementOut),
+    policies: pol.rows.map(policyOut),
+    holidays: hol.rows.map(holidayOut),
+    ...Object.fromEntries(Object.keys(DEFAULTS).map((k) => [k, saved[k] ?? DEFAULTS[k]])),
+  };
+}
+
+// ---- announcements ----
+function announcementFields(b) {
+  const title = str(b.title, 160);
+  if (!title) throw new HttpError(400, 'Add a title.');
+  return { title, body: str(b.body, 6000), pinned: b.pinned === true };
+}
+
+content.post('/announcements', requireAdmin, async (req, res) => {
+  const f = announcementFields(req.body || {});
+  await query('INSERT INTO announcements (title, body, pinned, created_by) VALUES ($1, $2, $3, $4)', [f.title, f.body, f.pinned, req.user.id]);
+  res.json({ ok: true });
+});
+
+content.put('/announcements/:id', requireAdmin, async (req, res) => {
+  const f = announcementFields(req.body || {});
+  const { rowCount } = await query('UPDATE announcements SET title = $2, body = $3, pinned = $4 WHERE id = $1 AND removed_at IS NULL',
+    [Number(req.params.id) || 0, f.title, f.body, f.pinned]);
+  if (!rowCount) throw new HttpError(404, 'That announcement no longer exists.');
+  res.json({ ok: true });
+});
+
+content.delete('/announcements/:id', requireAdmin, async (req, res) => {
+  await query('UPDATE announcements SET removed_at = now() WHERE id = $1', [Number(req.params.id) || 0]);
+  res.json({ ok: true });
+});
+
+// ---- HR policies ----
+function policyFields(b) {
+  const title = str(b.title, 160);
+  if (!title) throw new HttpError(400, 'Add a title.');
+  const f = { title, category: str(b.category, 60) || 'General', summary: str(b.summary, 600), body: str(b.body, 20000), link: webLink(b.link) || null };
+  if (!f.summary && !f.body && !f.link) throw new HttpError(400, 'Add a summary, the policy text or a link to the document.');
+  return f;
+}
+
+content.post('/policies', requireAdmin, async (req, res) => {
+  const f = policyFields(req.body || {});
+  await query('INSERT INTO policies (title, category, summary, body, link) VALUES ($1, $2, $3, $4, $5)', [f.title, f.category, f.summary, f.body, f.link]);
+  res.json({ ok: true });
+});
+
+content.put('/policies/:id', requireAdmin, async (req, res) => {
+  const f = policyFields(req.body || {});
+  const { rowCount } = await query(
+    'UPDATE policies SET title = $2, category = $3, summary = $4, body = $5, link = $6, updated_at = now() WHERE id = $1 AND removed_at IS NULL',
+    [Number(req.params.id) || 0, f.title, f.category, f.summary, f.body, f.link],
+  );
+  if (!rowCount) throw new HttpError(404, 'That policy no longer exists.');
+  res.json({ ok: true });
+});
+
+content.delete('/policies/:id', requireAdmin, async (req, res) => {
+  await query('UPDATE policies SET removed_at = now() WHERE id = $1', [Number(req.params.id) || 0]);
+  res.json({ ok: true });
+});
+
+// ---- holidays ----
+const validDay = (d) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || ''));
+  if (!m) return false;
+  const date = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return date.getUTCMonth() === +m[2] - 1 && +m[1] >= 2000 && +m[1] <= 2100;
+};
+
+function holidayFields(h, where = '') {
+  const day = String(h.day || '');
+  if (!validDay(day)) throw new HttpError(400, `${where}Enter the date as a real day, like 2027-01-26.`);
+  const name = str(h.name, 100);
+  if (!name) throw new HttpError(400, `${where}Add the holiday’s name.`);
+  const loc = str(h.location, 60);
+  return { day, name, location: !loc || /^all( offices| locations)?$/i.test(loc) ? ALL : loc };
+}
+
+const holidayKey = (h) => `${h.day}|${h.location.toLowerCase()}|${h.name.toLowerCase()}`;
+
+content.post('/holidays', requireAdmin, async (req, res) => {
+  const h = holidayFields(req.body || {});
+  const { rows } = await query('SELECT * FROM holidays WHERE day = $1', [h.day]);
+  if (rows.some((r) => holidayKey(r) === holidayKey(h))) throw new HttpError(409, `${h.name} on that day is already in the list.`);
+  await query('INSERT INTO holidays (day, name, location) VALUES ($1, $2, $3)', [h.day, h.name, h.location]);
+  res.json({ ok: true });
+});
+
+// From an Excel or CSV file (read in the browser). With replace, the holidays already saved for the years
+// in the file are removed first, so the file becomes the list for those years.
+content.post('/holidays/import', requireAdmin, async (req, res) => {
+  const rows = Array.isArray(req.body && req.body.rows) ? req.body.rows : [];
+  if (!rows.length) throw new HttpError(400, 'The file has no holidays to add.');
+  if (rows.length > MAX_HOLIDAYS_PER_IMPORT) throw new HttpError(400, `Add up to ${MAX_HOLIDAYS_PER_IMPORT} holidays at a time.`);
+  const list = rows.map((r, i) => holidayFields(r, `Row ${i + 1}: `));
+  const replace = req.body.replace === true;
+  const years = [...new Set(list.map((h) => h.day.slice(0, 4)))];
+  const result = await tx(async (db) => {
+    let removed = 0;
+    if (replace) {
+      for (const y of years) {
+        const r = await db.query('DELETE FROM holidays WHERE day >= $1 AND day <= $2', [`${y}-01-01`, `${y}-12-31`]);
+        removed += r.rowCount || 0;
+      }
+    }
+    const { rows: have } = await db.query('SELECT day, name, location FROM holidays');
+    const seen = new Set(have.map(holidayKey));
+    let added = 0;
+    for (const h of list) {
+      if (seen.has(holidayKey(h))) continue;
+      seen.add(holidayKey(h));
+      await db.query('INSERT INTO holidays (day, name, location) VALUES ($1, $2, $3)', [h.day, h.name, h.location]);
+      added++;
+    }
+    return { added, skipped: list.length - added, removed };
+  });
+  res.json(result);
+});
+
+content.delete('/holidays/:id', requireAdmin, async (req, res) => {
+  await query('DELETE FROM holidays WHERE id = $1', [Number(req.params.id) || 0]);
+  res.json({ ok: true });
+});
+
+// ---- editable page content ----
+content.put('/site/:key', requireAdmin, async (req, res) => {
+  const key = String(req.params.key);
+  if (!CLEAN[key]) throw new HttpError(404, 'Not found.');
+  const value = JSON.stringify(CLEAN[key]((req.body && typeof req.body.value === 'object' && req.body.value) || {}));
+  const { rowCount } = await query('UPDATE site_content SET value = $2, updated_at = now() WHERE key = $1', [key, value]);
+  if (!rowCount) await query('INSERT INTO site_content (key, value) VALUES ($1, $2)', [key, value]);
+  res.json({ ok: true });
+});
