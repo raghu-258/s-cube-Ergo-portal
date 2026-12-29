@@ -45,23 +45,23 @@ export function About() {
       </div>
 
       <section className="about-banner" style={{ backgroundImage: 'url(/about/banner.jpg)' }}>
-        <div className="about-banner-copy">
-          <div className="eyebrow on-dark">Our story of comfort and sustainability</div>
-          <p className="about-lead">{lead || 'Nothing here yet.'}</p>
-        </div>
-        <div className="about-facts">
-          <div><strong>Since 2014</strong><span>Established in September 2014</span></div>
-          <div><strong>Humanscale</strong><span>Authorised manufacturing &amp; distribution partner</span></div>
-          <div><strong>1,00,000+</strong><span>ergonomic chairs assembled in India</span></div>
-          <div><strong>{locations.length} {locations.length === 1 ? 'centre' : 'centres'}</strong><span>{locations.map((l) => l.city).join(' · ')}</span></div>
-        </div>
+        <h2 className="about-name">S Cube Ergonomics Pvt. Ltd.</h2>
+      </section>
+
+      <section className="about-facts-row">
+        <div><strong>Since 2014</strong><span>Established in September 2014</span></div>
+        <div><strong>Humanscale</strong><span>Authorised manufacturing &amp; distribution partner</span></div>
+        <div><strong>1,00,000+</strong><span>ergonomic chairs assembled in India</span></div>
+        <div><strong>{locations.length} {locations.length === 1 ? 'centre' : 'centres'}</strong><span>{locations.map((l) => l.city).join(' · ')}</span></div>
       </section>
 
       <section className="about-story">
         <img className="about-photo" src="/about/story.jpg" alt="A Humanscale chair and stool in a bright office overlooking a city" loading="lazy" />
         <div className="about-story-copy">
-          <h2>Who we are</h2>
-          {story.length ? story.map((t, i) => <p key={i}>{t}</p>) : <p className="muted">Add more about S Cube with “Edit page text”.</p>}
+          <h2>Our story of comfort and sustainability</h2>
+          {lead && <p className="about-story-lead">{lead}</p>}
+          {story.map((t, i) => <p key={i}>{t}</p>)}
+          {!lead && !story.length && <p className="muted">Add the company story with “Edit page text”.</p>}
           <div className="founder">
             <img src="/about/founder.jpg" alt="Mr. Sathish Nandagopal" loading="lazy" />
             <div><strong>Mr. Sathish Nandagopal</strong><span>Founder &amp; Director</span></div>
@@ -124,7 +124,7 @@ function AboutForm() {
         <div className="field">
           <label htmlFor="about-text">Page text</label>
           <textarea id="about-text" rows={12} value={text} maxLength={6000} onChange={(e) => setText(e.target.value)} />
-          <span className="fine">Leave a blank line between paragraphs. The first paragraph is the headline on the banner. A paragraph that starts with a short title on its own line (like “Contact”) becomes a card; the others appear under “Who we are”. The milestones and photos are part of the page design.</span>
+          <span className="fine">Leave a blank line between paragraphs. The paragraphs appear under “Our story of comfort and sustainability”, beside the photo; the first one is shown a little larger. A paragraph that starts with a short title on its own line (like “Contact”) becomes a card. The milestones and photos are part of the page design.</span>
         </div>
         {error && <p className="field-error">{error}</p>}
         <div className="modal-actions">
