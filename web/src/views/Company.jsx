@@ -4,20 +4,50 @@ import { ModalHeader } from '../components/ui.jsx';
 import { safeLink } from '../lib/info.js';
 import { usePortal } from '../portal.jsx';
 
+// Milestones and pictures from scube-ergo.com/pages/about-us (images saved in web/public/about).
+const MILESTONES = [
+  ['2014', 'The beginning', 'S Cube Ergonomics is established in September 2014.', 'milestone-2014.gif'],
+  ['2016', 'First showroom, Bengaluru', 'A 1,700 sq. ft. showroom in K.R. Puram.', 'milestone-2016.gif'],
+  ['2019', 'Strengthening operations', 'A 12,000 sq. ft. warehouse in Yelahanka.', 'milestone-2019.gif'],
+  ['2020', 'A new experience in ergonomics', 'Ergonomic Experience Centre in Indiranagar, Bengaluru.', 'milestone-2020.gif'],
+  ['2021', 'Expanding to Hyderabad', 'A 3,400 sq. ft. Experience Centre in HiTech City.', 'milestone-2021.gif'],
+  ['2022', 'Proudly assembled in India', 'India’s first assembly unit for ergonomic chairs: 400 chairs a day.', 'milestone-2022.gif'],
+  ['2023', 'Presence in Pune', 'Ergonomic Experience Centre in Pune.', 'milestone-2023.gif'],
+  ['2024', 'A landmark achievement', 'The 1,00,000th ergonomic chair assembled in India.', 'milestone-2024.jpg'],
+  ['2025', 'Scaling for the future', 'A 36,000 sq. ft. warehouse at Rampura.', 'milestone-2025.gif'],
+  ['2026', 'Hyderabad showroom', 'A new milestone for the Hyderabad showroom.', 'milestone-2026.gif'],
+];
+
+// The page text is split into paragraphs: the first is the headline; paragraphs whose first line is a short
+// title become titled cards; the rest are the story beside the photos.
+function splitAbout(text) {
+  const [lead = '', ...rest] = text.split(/\n{2,}/).map((t) => t.trim()).filter(Boolean);
+  const story = [];
+  const sections = [];
+  rest.forEach((t) => {
+    const [head, ...lines] = t.split('\n');
+    if (lines.length && head.length <= 40) {
+      if (!/^our milestones$/i.test(head.trim())) sections.push({ head, body: lines.join('\n') }); // shown as the timeline
+    } else story.push(t);
+  });
+  return { lead, story, sections };
+}
+
 export function About() {
   const { data, me, openModal } = usePortal();
   const { about, locations } = data.content;
-  const [first, ...rest] = about.text.split(/\n{2,}/).filter(Boolean);
+  const { lead, story, sections } = splitAbout(about.text);
   return (
     <>
       <div className="page-heading">
-        <div><div className="eyebrow">About company</div><h1>About S Cube</h1></div>
-        {me.role === 'admin' && <button className="ghost-button" onClick={() => openModal(<AboutForm />, 'modal wide')}><Icon name="edit" size={15} /> Edit page</button>}
+        <div><div className="eyebrow">About company</div><h1>About S Cube Ergonomics Pvt Ltd</h1></div>
+        {me.role === 'admin' && <button className="ghost-button" onClick={() => openModal(<AboutForm />, 'modal wide')}><Icon name="edit" size={15} /> Edit page text</button>}
       </div>
-      <section className="about-hero">
-        <div className="about-copy">
-          <img src="/scube-mark.png" alt="" width="48" height="48" />
-          {first ? <p className="about-lead">{first}</p> : <p className="about-lead">Nothing here yet.</p>}
+
+      <section className="about-banner" style={{ backgroundImage: 'url(/about/banner.jpg)' }}>
+        <div className="about-banner-copy">
+          <div className="eyebrow on-dark">Our story of comfort and sustainability</div>
+          <p className="about-lead">{lead || 'Nothing here yet.'}</p>
         </div>
         <div className="about-facts">
           <div><strong>Since 2014</strong><span>Established in September 2014</span></div>
@@ -26,21 +56,46 @@ export function About() {
           <div><strong>{locations.length} {locations.length === 1 ? 'centre' : 'centres'}</strong><span>{locations.map((l) => l.city).join(' · ')}</span></div>
         </div>
       </section>
-      {rest.length > 0 && (
+
+      <section className="about-story">
+        <img className="about-photo" src="/about/story.jpg" alt="A Humanscale chair and stool in a bright office overlooking a city" loading="lazy" />
+        <div className="about-story-copy">
+          <h2>Who we are</h2>
+          {story.length ? story.map((t, i) => <p key={i}>{t}</p>) : <p className="muted">Add more about S Cube with “Edit page text”.</p>}
+          <div className="founder">
+            <img src="/about/founder.jpg" alt="Mr. Sathish Nandagopal" loading="lazy" />
+            <div><strong>Mr. Sathish Nandagopal</strong><span>Founder &amp; Director</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div className="section-head"><h2>Our milestones</h2></div>
+        <ol className="timeline">
+          {MILESTONES.map(([year, title, text, img]) => (
+            <li key={year} className="milestone">
+              <img src={`/about/${img}`} alt="" loading="lazy" />
+              <div>
+                <span className="milestone-year">{year}</span>
+                <strong>{title}</strong>
+                <p>{text}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className="about-gallery">
+        <figure><img src="/about/experience-centre.jpg" alt="Humanscale chairs on display at an S Cube Ergonomic Experience Centre" loading="lazy" /><figcaption>Ergonomic Experience Centre</figcaption></figure>
+        <figure><img src="/about/humanscale.jpg" alt="A Humanscale showroom" loading="lazy" /><figcaption>Humanscale design</figcaption></figure>
+      </section>
+
+      {sections.length > 0 && (
         <section className="about-sections">
-          {rest.map((t, i) => {
-            // A paragraph whose first line is short and followed by more lines reads as a titled section.
-            const [head, ...lines] = t.split('\n');
-            const titled = lines.length > 0 && head.length <= 40;
-            return (
-              <article key={i} className="panel prose">
-                {titled ? <><h2>{head}</h2><p>{lines.join('\n')}</p></> : <p>{t}</p>}
-              </article>
-            );
-          })}
+          {sections.map((s) => <article key={s.head} className="panel prose"><h2>{s.head}</h2><p>{s.body}</p></article>)}
         </section>
       )}
-      <a className="text-button" href="https://www.scube-ergo.com/" target="_blank" rel="noreferrer">Visit scube-ergo.com <span>↗</span></a>
+      <a className="text-button" href="https://www.scube-ergo.com/pages/about-us" target="_blank" rel="noreferrer">Read more on scube-ergo.com <span>↗</span></a>
     </>
   );
 }
@@ -69,7 +124,7 @@ function AboutForm() {
         <div className="field">
           <label htmlFor="about-text">Page text</label>
           <textarea id="about-text" rows={12} value={text} maxLength={6000} onChange={(e) => setText(e.target.value)} />
-          <span className="fine">The first paragraph is shown large at the top. Leave a blank line between paragraphs.</span>
+          <span className="fine">Leave a blank line between paragraphs. The first paragraph is the headline on the banner. A paragraph that starts with a short title on its own line (like “Contact”) becomes a card; the others appear under “Who we are”. The milestones and photos are part of the page design.</span>
         </div>
         {error && <p className="field-error">{error}</p>}
         <div className="modal-actions">

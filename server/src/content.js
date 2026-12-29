@@ -28,7 +28,6 @@ export const DEFAULTS = {
     text: [
       'S Cube Ergonomics Pvt. Ltd. provides ergonomic workplace solutions, predominantly for commercial IT offices. We are an authorised manufacturing and distribution partner of Humanscale International Holdings Ltd. for India, Nepal, Bangladesh and Sri Lanka.',
       'The company was established in September 2014 by our Founder & Director, Mr. Sathish Nandagopal, who brings over 32 years of sales experience. Ergonomics transforms workplaces into healthier spaces, and our goal is to improve people’s performance through design that puts people first.',
-      'Our milestones\n• 2016: first showroom, 1,700 sq. ft., in K.R. Puram, Bengaluru\n• 2019: 12,000 sq. ft. warehouse in Yelahanka\n• 2021: Ergonomic Experience Centre, 3,400 sq. ft., in HiTech City, Hyderabad\n• 2022: India’s first assembly unit for ergonomic chairs, with a capacity of 400 chairs per day\n• 2023: Ergonomic Experience Centre in Pune\n• 2024: assembled our 1,00,000th ergonomic chair in India\n• 2025: 36,000 sq. ft. warehouse at Rampura\n• 2026: Humanscale begins manufacturing seating collections locally in India',
       'What we offer\nSeating, sit-stand desks, monitor arms and accessories, as well as ready-made workstation packages.',
       'Contact\nPhone: +91 63665 68564 · +91 89040 52352\nEmail: humanscale.india@scube-ergo.com\nHours: Monday to Saturday, 10:00 am to 7:00 pm IST (closed on Sunday)',
     ].join('\n\n'),
