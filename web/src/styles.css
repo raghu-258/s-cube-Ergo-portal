@@ -910,3 +910,6 @@ a.nav-item { text-decoration: none; }
   .ql-row { grid-template-columns: 1fr 32px; }
   .ql-row input:nth-child(2) { grid-row: 2; }
 }
+.learn-ring { border-radius: 50%; flex: 0 0 auto; }
+.learn-ring:hover .ring { box-shadow: 0 0 0 4px var(--teal-wash); }
+.learn-copy .learn-sub { color: var(--muted); font-size: 12.5px; }

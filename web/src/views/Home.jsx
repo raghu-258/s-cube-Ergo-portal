@@ -3,11 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { AllAnnouncements, AnnouncementDrawer, AnnouncementForm, sortedAnnouncements } from '../components/Announcements.jsx';
 import { CelebrationBanner, TestMailModal } from '../components/Celebrations.jsx';
 import { Icon } from '../components/Icon.jsx';
-import { Avatar, Bar, ModalHeader, StatusChip } from '../components/ui.jsx';
+import { Avatar, Bar, CourseCard, ModalHeader, Ring, StatusChip } from '../components/ui.jsx';
 import { fmtDay, isoDate, startOfToday, upcomingCelebrations, whenLabel } from '../lib/celebrations.js';
-import { COMPLETE_AT, firstName, fmtDur, greeting, toneOf } from '../lib/format.js';
+import { COMPLETE_AT, byNewest, firstName, fmtDur, greeting, toneOf } from '../lib/format.js';
 import { WEEKDAYS, dayDate, fmtHoliday, monthItems, safeLink, upcomingDays } from '../lib/info.js';
-import { continueCourse, pctOf, resumeLecture } from '../lib/progress.js';
+import { continueCourse, pctOf, resumeLecture, userStats } from '../lib/progress.js';
 import { usePortal } from '../portal.jsx';
 
 export function Home() {
@@ -29,7 +29,24 @@ export function Home() {
         <QuickLinksCard />
       </section>
       <LearningStrip />
+      <YourCourses />
     </>
+  );
+}
+
+// The course grid from the earlier dashboard: in-progress first, then not started, then completed.
+function YourCourses() {
+  const { data, me } = usePortal();
+  const navigate = useNavigate();
+  const { progress, courses } = data;
+  if (!courses.length) return null;
+  const rank = (c) => { const p = pctOf(progress, me.id, c); return p > 0 && p < COMPLETE_AT ? 0 : p === 0 ? 1 : 2; };
+  const order = [...courses].sort((a, b) => rank(a) - rank(b) || byNewest(a, b)).slice(0, 6);
+  return (
+    <section>
+      <div className="section-head"><h2>Your courses</h2><button className="text-button" onClick={() => navigate('/library')}>See all {courses.length} <span>↗</span></button></div>
+      <div className="course-grid">{order.map((c) => <CourseCard key={c.id} course={c} />)}</div>
+    </section>
   );
 }
 
@@ -301,16 +318,20 @@ function LearningStrip() {
   const req = courses.filter((c) => c.required);
   const reqDone = req.filter((c) => pctOf(progress, me.id, c) >= COMPLETE_AT).length;
   const at = next && next.p > 0 ? resumeLecture(progress, me.id, next.c) : null;
+  const st = userStats(progress, courses, me.id);
   return (
     <section className="learn-strip">
       <div className="learn-main">
-        <span className="learn-icon" aria-hidden="true"><Icon name="library" size={30} /></span>
+        {courses.length
+          ? <button className="learn-ring" onClick={() => navigate('/profile')} data-tip={`${st.done} of ${courses.length} courses completed · ${fmtDur(st.watched)} watched`}><Ring pct={st.pct} label="watched" size="sm" /></button>
+          : <span className="learn-icon" aria-hidden="true"><Icon name="library" size={30} /></span>}
         <div className="learn-copy">
           <h2>Continue learning</h2>
           {!courses.length ? <p>No courses have been published yet.</p>
             : !next ? <p>You have completed every course. New ones appear in the library as soon as they are published.</p>
               : (
                 <>
+                  <p className="learn-sub">You have watched {st.pct}% of the course library · {st.done} of {courses.length} completed</p>
                   <p><b>{next.c.title}</b>{at ? ` · Up next: ${at.title}` : ` · ${fmtDur(next.c.duration)}`}</p>
                   <div className="learn-bar"><Bar pct={next.p} /><small className="tnum">{next.p}% watched</small></div>
                 </>
