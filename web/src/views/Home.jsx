@@ -60,8 +60,7 @@ function AnnouncementsCard() {
   return (
     <article className="dash-card ann-card">
       <div className="ann-visual" aria-hidden="true">
-        <img src="/scube-mark.png" alt="" />
-        <span>S CUBE</span>
+        <img src="/company-photos/office.jpg" alt="" />
         <small>Company news</small>
       </div>
       <div className="ann-body">
