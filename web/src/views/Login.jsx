@@ -1,14 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePortal } from '../portal.jsx';
-import { Brand } from '../components/ui.jsx';
-import { greeting } from '../lib/format.js';
-
-const Steps = ({ at }) => (
-  <div className="login-steps" aria-label={`Step ${at} of 2`}>
-    <span className={at >= 1 ? 'on' : ''} /><span className={at >= 2 ? 'on' : ''} />
-    <small>Step {at} of 2 · {at === 1 ? 'Your work email' : 'Enter the code'}</small>
-  </div>
-);
+import { Icon } from '../components/Icon.jsx';
 
 const GSI_SRC = 'https://accounts.google.com/gsi/client';
 
@@ -39,34 +31,15 @@ export function Login() {
   return (
     <div className="login">
       <section className="login-art">
-        {/* decoration: drifting glows and the logo's hexagon pattern */}
-        <div className="login-glow" aria-hidden="true"><span className="g1" /><span className="g2" /><span className="g3" /></div>
-        <svg className="login-hex" aria-hidden="true" width="100%" height="100%">
-          <defs>
-            <pattern id="hexes" width="56" height="97" patternUnits="userSpaceOnUse" patternTransform="scale(.9)">
-              <path d="M28 0 56 16v32L28 64 0 48V16zM28 64v33M0 97V81l28-17 28 17v16" fill="none" stroke="currentColor" strokeWidth="1" />
-            </pattern>
-          </defs>
-          <rect width="100%" height="100%" fill="url(#hexes)" />
-        </svg>
-
-        <Brand light />
+        <div className="login-brand"><img src="/scube-mark.png" alt="" width="56" height="56" /><span>S CUBE</span></div>
         <div className="login-copy">
-          <div className="eyebrow on-dark">S Cube Ergonomics · Employee portal</div>
-          <h1>Welcome to <br /><em>S Cube Ergonomics</em> Employee Portal.</h1>
-          <p>One place for everything you need at work: company updates, resources, training and your profile. Sign in with your S Cube work account to get started.</p>
+          <h1>Welcome to <br /><em>S Cube Employee Portal</em></h1>
+          <p>Your one-stop destination for company updates, learning and more.</p>
         </div>
-        <div className="login-foot">
-          <div className="login-stats">
-            <div><strong>Humanscale</strong><span>Official partner in India</span></div>
-            <div><strong>3 cities</strong><span>Bengaluru · Hyderabad · Pune</span></div>
-          </div>
-          <a className="login-site" href="https://www.scube-ergo.com/" target="_blank" rel="noreferrer">scube-ergo.com ↗</a>
-        </div>
+        <div className="login-shapes" aria-hidden="true"><span className="h1" /><span className="h2" /></div>
       </section>
       <section className="login-panel">
         <div className="login-card">
-          <div className="login-hello"><span className="wave" aria-hidden="true">👋</span>{greeting()}</div>
           {otp ? <EmailCodeSignIn domain={domain} /> : <><h2>Sign in</h2><p className="muted">Use your S Cube Google Workspace account. No separate password needed.</p></>}
           {google && <>{otp && <div className="or-divider"><span>or</span></div>}<GoogleButton /></>}
           {!google && !otp && <p className="reach-note">Sign-in isn’t set up yet. Add GOOGLE_CLIENT_ID or SMTP settings on the server.</p>}
@@ -105,25 +78,27 @@ function PasswordSignIn({ domain, email: startEmail, onBack }) {
 
   return (
     <form className="otp-form" onSubmit={submit} noValidate>
-      <h2>Sign in with password</h2>
-      <p className="muted">For admin accounts that have set a password on My profile.</p>
+      <h2>Sign In</h2>
+      <p className="muted">Enter your work email and password to access your employee portal. Passwords are for admins who set one on My profile.</p>
       <div className="field">
-        <label htmlFor="pw-email">Work email</label>
+        <label htmlFor="pw-email">Work Email</label>
+        <div className="input-icon"><Icon name="mail" size={20} />
         <input id="pw-email" type="email" inputMode="email" autoComplete="username" placeholder={`name@${domain}`}
           value={email} onChange={(e) => setEmail(e.target.value)} autoFocus={!startEmail} />
+        </div>
       </div>
       <div className="field">
         <label htmlFor="pw-pass">Password</label>
-        <div className="pw-wrap">
+        <div className="pw-wrap input-icon"><Icon name="lock" size={20} />
           <input id="pw-pass" type={show ? 'text' : 'password'} autoComplete="current-password" value={password}
-            onChange={(e) => setPassword(e.target.value)} autoFocus={!!startEmail} />
-          <button type="button" className="text-button pw-show" onClick={() => setShow((s) => !s)}>{show ? 'Hide' : 'Show'}</button>
+            onChange={(e) => setPassword(e.target.value)} autoFocus={!!startEmail} placeholder="Enter your password" />
+          <button type="button" className="pw-show" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show}><Icon name={show ? 'eye' : 'eyeOff'} size={20} /></button>
         </div>
       </div>
       {error && <p className="field-error" role="alert">{error}</p>}
-      <button className="primary-button wide" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+      <button className="primary-button wide" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign In'}</button>
       <div className="otp-links">
-        <button type="button" className="text-button" disabled={busy} onClick={onBack}>Email me a code instead</button>
+        <button type="button" className="text-button" disabled={busy} onClick={onBack}>Forgot password? Email me a code</button>
       </div>
     </form>
   );
@@ -187,13 +162,14 @@ function EmailCodeSignIn({ domain }) {
   if (step === 'email') {
     return (
       <form className="otp-form" onSubmit={(e) => { e.preventDefault(); send(); }} noValidate>
-        <Steps at={1} />
-        <h2>Sign in</h2>
-        <p className="muted">Enter your S Cube work email. We’ll email you a 6-digit code. No password needed.</p>
+        <h2>Sign In</h2>
+        <p className="muted">Enter your work email to access your employee portal. We’ll email you a 6-digit code.</p>
         <div className="field">
-          <label htmlFor="login-email">Work email</label>
-          <input id="login-email" type="email" inputMode="email" autoComplete="email" placeholder={`name@${domain}`}
-            value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
+          <label htmlFor="login-email">Work Email</label>
+          <div className="input-icon"><Icon name="mail" size={20} />
+            <input id="login-email" type="email" inputMode="email" autoComplete="email" placeholder={`name@${domain}`}
+              value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
+          </div>
         </div>
         {error && <p className="field-error" role="alert">{error}</p>}
         <button className="primary-button wide" type="submit" disabled={busy}>{busy ? 'Sending code…' : 'Continue'}</button>
@@ -206,7 +182,6 @@ function EmailCodeSignIn({ domain }) {
 
   return (
     <form className="otp-form" onSubmit={(e) => { e.preventDefault(); verify(); }} noValidate>
-      <Steps at={2} />
       <h2>Check your email</h2>
       <p className="muted">We sent a 6-digit code to <b>{email}</b>. It expires in 10 minutes.</p>
       <div className="field">

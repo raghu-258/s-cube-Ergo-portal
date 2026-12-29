@@ -1,13 +1,23 @@
 import { useState } from 'react';
 import { Icon } from '../components/Icon.jsx';
 import { ModalHeader } from '../components/ui.jsx';
-import { ALL_OFFICES, daysFromToday, downloadHolidayTemplate, fmtHoliday, officeLabel, readHolidayFile, weekday } from '../lib/info.js';
+import { ALL_OFFICES, daysFromToday, downloadHolidayTemplate, fmtHoliday, longWeekend, officeLabel, readHolidayFile, weekday } from '../lib/info.js';
 import { usePortal } from '../portal.jsx';
 
 const officesOf = (data) => [...new Set([
   ...data.content.locations.map((l) => (l.city || '').trim()).filter(Boolean),
   ...data.content.holidays.map((h) => h.location).filter((l) => l !== ALL_OFFICES),
 ])];
+
+const MONTHS = Array.from({ length: 12 }, (_, m) => new Date(2026, m, 1).toLocaleDateString('en-GB', { month: 'long' }));
+const monthOf = (h) => Number(h.day.slice(5, 7)) - 1;
+const dayOf = (h) => Number(h.day.slice(8));
+const countLabel = (n) => `${n} ${n === 1 ? 'holiday' : 'holidays'}`;
+const whenText = (d) => (d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : `In ${d} days`);
+const rangeText = ({ from, to }) => {
+  const long = (d) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+  return `${from.getMonth() === to.getMonth() ? from.getDate() : long(from)} to ${long(to)}`;
+};
 
 export function Holidays() {
   const { data, me, openModal } = usePortal();
@@ -18,23 +28,29 @@ export function Holidays() {
   const [year, setYear] = useState(years.includes(thisYear + 1) && new Date().getMonth() === 11 ? thisYear + 1 : thisYear);
   const [office, setOffice] = useState(ALL_OFFICES);
   const offices = officesOf(data);
-  const list = all.filter((h) => h.day.startsWith(`${year}-`) && (office === ALL_OFFICES || h.location === ALL_OFFICES || h.location === office));
-  const next = list.find((h) => daysFromToday(h.day) >= 0);
+  const here = all.filter((h) => office === ALL_OFFICES || h.location === ALL_OFFICES || h.location === office);
+  const list = here.filter((h) => h.day.startsWith(`${year}-`));
+  const upcoming = list.filter((h) => daysFromToday(h.day) >= 0);
+  const past = list.filter((h) => daysFromToday(h.day) < 0);
+  const next = here.find((h) => daysFromToday(h.day) >= 0); // may be in the next year
 
   return (
-    <>
+    <div className="holidays">
       <div className="page-heading">
         <div>
-          <div className="eyebrow">HR &amp; policies</div><h1>Holidays {year}</h1>
-          <p className="heading-copy">Company holidays for every S Cube office. Holidays marked “All offices” apply everywhere.</p>
+          <h1>Holidays</h1>
+          <p className="heading-copy">Company holidays for every S Cube office.</p>
         </div>
         {admin && (
           <div className="heading-actions">
-            <button className="ghost-button" onClick={() => openModal(<HolidayForm />)}><Icon name="plus" size={15} /> Add a holiday</button>
-            <button className="primary-button" onClick={() => openModal(<HolidayImport />, 'modal wide')}><Icon name="upload" size={16} /> Upload Excel</button>
+            <button className="ghost-button" onClick={() => openModal(<HolidayImport />, 'modal wide')}><Icon name="upload" size={16} /> Import list</button>
+            <button className="primary-button" onClick={() => openModal(<HolidayForm />)}><Icon name="plus" size={16} /> Add holiday</button>
           </div>
         )}
       </div>
+
+      {next && <NextHoliday same={here.filter((h) => h.day === next.day)} all={all} thisYear={thisYear} />}
+
       <div className="toolbar">
         <div className="chip-row" role="group" aria-label="Filter by office">
           {[ALL_OFFICES, ...offices].map((o) => (
@@ -45,36 +61,64 @@ export function Holidays() {
           {years.map((y) => <option key={y} value={y}>{y}</option>)}
         </select>
       </div>
-      <section className="panel">
-        {list.length ? (
-          <div className="table-wrap"><table className="holiday-table">
-            <thead><tr><th>Date</th><th>Day</th><th>Holiday</th><th>Office</th>{admin && <th />}</tr></thead>
-            <tbody>
-              {list.map((h) => {
-                const d = daysFromToday(h.day);
-                return (
-                  <tr key={h.id} className={d < 0 ? 'past' : h === next ? 'next' : undefined}>
-                    <td className="tnum"><b>{fmtHoliday(h.day)}</b></td>
-                    <td>{weekday(h.day)}</td>
-                    <td>{h.name}{h === next && <span className="tag tag-new">{d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : `In ${d} days`}</span>}</td>
-                    <td><span className={`tag${h.location === ALL_OFFICES ? ' tag-all' : ''}`}>{officeLabel(h.location)}</span></td>
-                    {admin && <td><RemoveHoliday h={h} /></td>}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table></div>
-        ) : (
-          <div className="empty-panel">
-            <Icon name="calendar" size={28} />
-            <p>{admin ? `No holidays for ${year} yet. Upload your holiday list as an Excel file, or add holidays one by one.` : `The ${year} holiday list hasn’t been added yet.`}</p>
-          </div>
-        )}
-      </section>
-    </>
+
+      {upcoming.length > 0 && <HolidayList title="Upcoming" list={upcoming} all={all} admin={admin} />}
+      {past.length > 0 && <HolidayList title={year === thisYear ? 'Earlier this year' : `Holidays in ${year}`} list={past} admin={admin} past />}
+      {!list.length && (
+        <section className="panel empty-panel">
+          <Icon name="calendar" size={28} />
+          <p>{admin ? `No holidays for ${year} yet. Import your holiday list from an Excel file, or add holidays one by one.` : `The ${year} holiday list hasn’t been added yet.`}</p>
+        </section>
+      )}
+    </div>
   );
 }
 
+// The banner: the next holiday from today. `same` = every holiday on that day (offices can differ).
+function NextHoliday({ same, all, thisYear }) {
+  const h = same[0];
+  const names = [...new Set(same.map((x) => x.name))].join(' / ');
+  const places = same.some((x) => x.location === ALL_OFFICES) ? '' : ` ${same.map((x) => x.location).join(', ')} only.`;
+  const run = longWeekend(h, all);
+  const date = fmtHoliday(h.day, { weekday: 'long', day: 'numeric', month: 'long', ...(h.day.startsWith(`${thisYear}-`) ? {} : { year: 'numeric' }) }).replace(/^(\w+) /, '$1, ');
+  return (
+    <section className="hol-next" aria-label="Next holiday">
+      <span className="hol-next-day tnum" aria-hidden="true">{dayOf(h)}</span>
+      <div className="hol-next-copy"><h2>{names}</h2><p>{date}.{run ? ` Long weekend, ${rangeText(run)}.` : ''}{places}</p></div>
+      <div className="hol-next-when"><span>Next holiday</span><strong>{whenText(daysFromToday(h.day))}</strong></div>
+    </section>
+  );
+}
+
+function HolidayList({ title, list, all, admin, past }) {
+  const months = [...new Set(list.map(monthOf))];
+  return (
+    <section>
+      <div className="hol-head"><h2>{title}</h2><span>{countLabel(list.length)}</span></div>
+      <div className={`hol-card${past ? ' past' : ''}${admin ? ' admin' : ''}`}>
+        {months.map((m) => (
+          <div className="hol-month" key={m}>
+            <h3>{MONTHS[m]}</h3>
+            <ul>
+              {list.filter((h) => monthOf(h) === m).map((h) => (
+                <li key={h.id}>
+                  <b className="tnum">{dayOf(h)}</b>
+                  <span className="hol-weekday">{weekday(h.day)}</span>
+                  <span className="hol-name">{h.name}</span>
+                  <span className="hol-long">{!past && longWeekend(h, all) ? 'Long weekend' : ''}</span>
+                  <span className="hol-office">{officeLabel(h.location)}</span>
+                  {admin && <RemoveHoliday h={h} />}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// The first click asks, the second removes.
 function RemoveHoliday({ h }) {
   const { saveContent, toast } = usePortal();
   const [armed, setArmed] = useState(false);
@@ -82,7 +126,11 @@ function RemoveHoliday({ h }) {
     if (!armed) { setArmed(true); setTimeout(() => setArmed(false), 3500); return; }
     saveContent('DELETE', `/holidays/${h.id}`).then(() => toast(`Removed ${h.name}`), (e) => toast(e.message));
   };
-  return <div className="row-actions"><button className={`row-link danger${armed ? ' armed' : ''}`} onClick={click}>{armed ? 'Confirm' : 'Remove'}</button></div>;
+  return (
+    <button className={`hol-remove${armed ? ' armed' : ''}`} onClick={click} aria-label={armed ? `Confirm: remove ${h.name}` : `Remove ${h.name}`} data-tip={armed ? undefined : 'Remove'}>
+      {armed ? 'Confirm' : <Icon name="trash" size={17} />}
+    </button>
+  );
 }
 
 function HolidayForm() {

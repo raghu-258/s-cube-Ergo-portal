@@ -16,25 +16,25 @@ const NAV = [
 ];
 const ADMIN = ['Admin', [['/admin', 'Overview', 'gauge'], ['/admin/courses', 'Manage courses', 'sliders'], ['/admin/people', 'People & progress', 'people']]];
 
+const isSmallScreen = () => window.matchMedia('(max-width: 820px)').matches;
+
 export function Shell({ children }) {
   const { me, data, openModal } = usePortal();
   const { pathname } = useLocation();
   const watching = pathname.startsWith('/watch/');
   const groups = me.role === 'admin' ? [...NAV, ADMIN] : NAV;
-  // The menu is closed by default: the ☰ button opens it; choosing a page, clicking outside or Escape closes it.
-  const [menuOpen, setMenuOpen] = useState(false);
-  useEffect(() => { setMenuOpen(false); }, [pathname]);
-  useEffect(() => {
-    if (!menuOpen) return undefined;
-    const onKey = (e) => { if (e.key === 'Escape') setMenuOpen(false); };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [menuOpen]);
+  // The menu sits beside the page and the ☰ button shows or hides it. On small screens it starts
+  // closed, opens above the page, and closes again once a page is chosen.
+  const [menuOpen, setMenuOpen] = useState(() => !isSmallScreen());
+  const closeOnSmall = () => { if (isSmallScreen()) setMenuOpen(false); };
+  const toggleMenu = () => {
+    if (!menuOpen && isSmallScreen()) window.scrollTo(0, 0);
+    setMenuOpen(!menuOpen);
+  };
 
   return (
     <div className="app-shell">
-      {menuOpen && <div className="menu-backdrop" onClick={() => setMenuOpen(false)} />}
-      <aside className={`sidebar${menuOpen ? ' open' : ''}`} aria-label="Primary navigation" id="main-menu" inert={!menuOpen || undefined}>
+      <aside className={`sidebar${menuOpen ? ' open' : ''}`} aria-label="Primary navigation" id="main-menu">
         <div className="sidebar-top">
           <Brand light />
           <button className="menu-close" onClick={() => setMenuOpen(false)} aria-label="Close menu"><Icon name="close" size={20} /></button>
@@ -45,7 +45,7 @@ export function Shell({ children }) {
               {label && <div className="nav-label">{label}</div>}
               {items.map(([to, name, icon]) => (
                 <NavLink
-                  key={to} to={to} end={to === '/' || to === '/admin'} onClick={() => setMenuOpen(false)}
+                  key={to} to={to} end={to === '/' || to === '/admin'} onClick={closeOnSmall}
                   className={({ isActive }) => `nav-item${isActive || (watching && to === '/library') ? ' active' : ''}`}
                 >
                   <Icon name={icon} size={18} className="nav-icon" />{name}
@@ -56,7 +56,7 @@ export function Shell({ children }) {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <button className="user-menu" onClick={() => { setMenuOpen(false); openModal(<AccountModal />); }}>
+          <button className="user-menu" onClick={() => { closeOnSmall(); openModal(<AccountModal />); }}>
             <Avatar user={me} />
             <span className="user-details"><strong>{me.name}</strong><small>{me.role === 'admin' ? 'Administrator' : me.dept || 'S Cube'}</small></span>
             <Icon name="logout" size={17} className="more" />
@@ -65,11 +65,11 @@ export function Shell({ children }) {
       </aside>
       <main className="main-content">
         <header className="topbar">
-          <button className="menu-button" onClick={() => setMenuOpen((o) => !o)} aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+          <button className="menu-button" onClick={toggleMenu} aria-label={menuOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={menuOpen} aria-controls="main-menu">
             <Icon name="menu" size={22} />
           </button>
-          <button className="top-brand" onClick={() => setMenuOpen(true)} aria-label="Open menu"><Brand caption={null} /></button>
+          {!menuOpen && <button className="top-brand" onClick={toggleMenu} aria-label="Open menu"><Brand caption={null} /></button>}
           <GlobalSearch />
           <div className="top-actions">
             <Notifications />
@@ -77,6 +77,7 @@ export function Shell({ children }) {
           </div>
         </header>
         <section className="page-content" id="page">{children}</section>
+        <footer className="site-footer">Copyright © {new Date().getFullYear()} S Cube Ergonomics Pvt. Ltd.</footer>
       </main>
     </div>
   );

@@ -9,14 +9,16 @@ export const content = express.Router();
 
 const ALL = 'All';
 const MAX_HOLIDAYS_PER_IMPORT = 1000;
+const MAX_SLIDES = 60;
+const JPEG_BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 
 // ---- shapes sent to the browser ----
 const announcementOut = (a) => ({
   id: String(a.id), title: a.title, body: a.body, pinned: a.pinned, at: new Date(a.created_at).getTime(),
 });
-const policyOut = (p) => ({
+const policyOut = (p, slides = []) => ({
   id: String(p.id), title: p.title, category: p.category, summary: p.summary, body: p.body, link: p.link || null,
-  updatedAt: new Date(p.updated_at).getTime(),
+  updatedAt: new Date(p.updated_at).getTime(), slides: slides.map((id) => `/api/policy-slides/${id}`),
 });
 const holidayOut = (h) => ({ id: String(h.id), day: h.day, name: h.name, location: h.location });
 
@@ -96,16 +98,18 @@ const CLEAN = {
 
 // Everything the dashboard and the information pages show, for /bootstrap.
 export async function loadContent() {
-  const [ann, pol, hol, site] = await Promise.all([
+  const [ann, pol, hol, site, sld] = await Promise.all([
     query('SELECT * FROM announcements WHERE removed_at IS NULL ORDER BY created_at DESC LIMIT 100'),
     query('SELECT * FROM policies WHERE removed_at IS NULL ORDER BY category, title'),
     query('SELECT * FROM holidays ORDER BY day, name'),
     query('SELECT key, value FROM site_content'),
+    query('SELECT id, policy_id FROM policy_slides WHERE policy_id IS NOT NULL ORDER BY position, id'),
   ]);
+  const slidesOf = (id) => sld.rows.filter((s) => s.policy_id === id).map((s) => s.id);
   const saved = Object.fromEntries(site.rows.map((r) => [r.key, JSON.parse(r.value)]));
   return {
     announcements: ann.rows.map(announcementOut),
-    policies: pol.rows.map(policyOut),
+    policies: pol.rows.map((p) => policyOut(p, slidesOf(p.id))),
     holidays: hol.rows.map(holidayOut),
     ...Object.fromEntries(Object.keys(DEFAULTS).map((k) => [k, saved[k] ?? DEFAULTS[k]])),
   };
@@ -138,28 +142,74 @@ content.delete('/announcements/:id', requireAdmin, async (req, res) => {
 });
 
 // ---- HR policies ----
-function policyFields(b) {
+function slideIds(v) {
+  const ids = Array.isArray(v) ? [...new Set(v.map(Number))] : [];
+  if (!ids.length || !ids.every((n) => Number.isInteger(n) && n > 0)) throw new HttpError(400, 'Choose a PowerPoint or PDF file with at least one slide.');
+  if (ids.length > MAX_SLIDES) throw new HttpError(400, `Add up to ${MAX_SLIDES} slides.`);
+  return ids;
+}
+
+// Makes these slides, in this order, the policy's presentation. Its earlier slides are deleted.
+async function setSlides(db, policyId, ids) {
+  const { rows: old } = await db.query('SELECT id FROM policy_slides WHERE policy_id = $1', [policyId]);
+  for (const [i, id] of ids.entries()) {
+    const { rowCount } = await db.query('UPDATE policy_slides SET policy_id = $1, position = $2 WHERE id = $3 AND (policy_id IS NULL OR policy_id = $1)', [policyId, i, id]);
+    if (!rowCount) throw new HttpError(400, 'Some slides are missing. Choose the file again.');
+  }
+  for (const r of old.filter((x) => !ids.includes(x.id))) await db.query('DELETE FROM policy_slides WHERE id = $1', [r.id]);
+  // Slides uploaded more than a day ago that were never saved with a policy.
+  await db.query('DELETE FROM policy_slides WHERE policy_id IS NULL AND created_at < $1', [new Date(Date.now() - 864e5)]);
+}
+
+function policyFields(b, hasSlides = false) {
   const title = str(b.title, 160);
   if (!title) throw new HttpError(400, 'Add a title.');
   const f = { title, category: str(b.category, 60) || 'General', summary: str(b.summary, 600), body: str(b.body, 20000), link: webLink(b.link) || null };
-  if (!f.summary && !f.body && !f.link) throw new HttpError(400, 'Add a summary, the policy text or a link to the document.');
+  // Slide ids in order. Left out = keep the slides as they are.
+  f.slides = b.slides === undefined ? null : slideIds(b.slides);
+  if (!f.summary && !f.body && !f.link && !f.slides && !hasSlides) throw new HttpError(400, 'Add a summary, the policy text or a link to the document.');
   return f;
 }
 
 content.post('/policies', requireAdmin, async (req, res) => {
   const f = policyFields(req.body || {});
-  await query('INSERT INTO policies (title, category, summary, body, link) VALUES ($1, $2, $3, $4, $5)', [f.title, f.category, f.summary, f.body, f.link]);
+  await tx(async (db) => {
+    const { rows: [p] } = await db.query('INSERT INTO policies (title, category, summary, body, link) VALUES ($1, $2, $3, $4, $5) RETURNING id',
+      [f.title, f.category, f.summary, f.body, f.link]);
+    if (f.slides) await setSlides(db, p.id, f.slides);
+  });
   res.json({ ok: true });
 });
 
 content.put('/policies/:id', requireAdmin, async (req, res) => {
-  const f = policyFields(req.body || {});
-  const { rowCount } = await query(
-    'UPDATE policies SET title = $2, category = $3, summary = $4, body = $5, link = $6, updated_at = now() WHERE id = $1 AND removed_at IS NULL',
-    [Number(req.params.id) || 0, f.title, f.category, f.summary, f.body, f.link],
-  );
-  if (!rowCount) throw new HttpError(404, 'That policy no longer exists.');
+  const id = Number(req.params.id) || 0;
+  const { rows: have } = await query('SELECT id FROM policy_slides WHERE policy_id = $1 LIMIT 1', [id]);
+  const f = policyFields(req.body || {}, have.length > 0);
+  await tx(async (db) => {
+    const { rowCount } = await db.query(
+      'UPDATE policies SET title = $2, category = $3, summary = $4, body = $5, link = $6, updated_at = now() WHERE id = $1 AND removed_at IS NULL',
+      [id, f.title, f.category, f.summary, f.body, f.link],
+    );
+    if (!rowCount) throw new HttpError(404, 'That policy no longer exists.');
+    if (f.slides) await setSlides(db, id, f.slides);
+  });
   res.json({ ok: true });
+});
+
+// One slide picture, sent before the policy is saved.
+content.post('/policy-slides', requireAdmin, async (req, res) => {
+  const data = String((req.body && req.body.data) || '');
+  if (!JPEG_BASE64.test(data) || data.length > 900000 || !data.startsWith('/9j/')) throw new HttpError(400, 'That slide couldn’t be read. Choose the file again.');
+  const { rows: [s] } = await query('INSERT INTO policy_slides (data) VALUES ($1) RETURNING id', [data]);
+  res.json({ id: s.id });
+});
+
+content.get('/policy-slides/:id', async (req, res) => {
+  const { rows: [s] } = await query(
+    'SELECT s.data FROM policy_slides s JOIN policies p ON p.id = s.policy_id WHERE s.id = $1 AND p.removed_at IS NULL', [Number(req.params.id) || 0]);
+  if (!s) throw new HttpError(404, 'No such slide.');
+  res.set('Cache-Control', 'private, max-age=31536000, immutable');
+  res.type('jpeg').send(Buffer.from(s.data, 'base64'));
 });
 
 content.delete('/policies/:id', requireAdmin, async (req, res) => {

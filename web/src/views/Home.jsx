@@ -325,13 +325,13 @@ function LearningStrip() {
           ? <button className="learn-ring" onClick={() => navigate('/profile')} data-tip={`${st.done} of ${courses.length} courses completed · ${fmtDur(st.watched)} watched`}><Ring pct={st.pct} label="watched" size="sm" /></button>
           : <span className="learn-icon" aria-hidden="true"><Icon name="library" size={30} /></span>}
         <div className="learn-copy">
-          <h2>Continue learning</h2>
+          <div className="learn-title"><h2>Continue learning</h2>{courses.length > 0 && <small className="tnum">{st.done} of {courses.length} completed</small>}</div>
           {!courses.length ? <p>No courses have been published yet.</p>
             : !next ? <p>You have completed every course. New ones appear in the library as soon as they are published.</p>
               : (
                 <>
-                  <p className="learn-sub">You have watched {st.pct}% of the course library · {st.done} of {courses.length} completed</p>
-                  <p><b>{next.c.title}</b>{at ? ` · Up next: ${at.title}` : ` · ${fmtDur(next.c.duration)}`}</p>
+                  <p className="learn-course" title={next.c.title}>{next.c.title}</p>
+                  <p className="learn-sub" title={at ? at.title : undefined}>{at ? `Up next: ${at.title}` : fmtDur(next.c.duration)}</p>
                   <div className="learn-bar"><Bar pct={next.p} /><small className="tnum">{next.p}% watched</small></div>
                 </>
               )}
@@ -346,7 +346,7 @@ function LearningStrip() {
             <Bar pct={Math.round((reqDone / req.length) * 100)} />
             <ul>
               {req.slice(0, 3).map((c) => (
-                <li key={c.id}><button onClick={() => navigate(`/watch/${c.id}`)}><span>{c.title}</span><StatusChip pct={pctOf(progress, me.id, c)} /></button></li>
+                <li key={c.id}><button onClick={() => navigate(`/watch/${c.id}`)}><span title={c.title}>{c.title}</span><StatusChip pct={pctOf(progress, me.id, c)} /></button></li>
               ))}
             </ul>
           </>

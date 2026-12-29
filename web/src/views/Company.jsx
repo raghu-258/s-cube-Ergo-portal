@@ -35,14 +35,6 @@ function splitAbout(text) {
   return { lead, story, sections };
 }
 
-const OFFERS = [
-  ['chair', 'Seating', 'Ergonomic task, executive and lounge chairs'],
-  ['desk', 'Sit-stand desks', 'Height-adjustable desks for healthy work'],
-  ['monitor', 'Monitor arms', 'Screens at the right height and distance'],
-  ['lamp', 'Accessories', 'Task lights, keyboard systems and more'],
-  ['box', 'Packages', 'Executive, student, Ergo Eco and custom bundles'],
-];
-
 export const LOCATION_TYPES = ['Experience Centre', 'Office', 'Warehouse', 'Assembly unit', 'Other'];
 const TYPE_PLURAL = { 'Experience Centre': 'Experience Centres', Office: 'Offices', Warehouse: 'Warehouses', 'Assembly unit': 'Assembly units', Other: 'Other sites' };
 const TYPE_ICON = { 'Experience Centre': 'building', Office: 'building', Warehouse: 'box', 'Assembly unit': 'chair', Other: 'pin' };
@@ -82,7 +74,6 @@ export function About() {
   const navigate = useNavigate();
   const { about, locations } = data.content;
   const { lead, story, sections } = splitAbout(about.text);
-  const centres = locations.filter((l) => typeOf(l) === 'Experience Centre');
   const byType = LOCATION_TYPES.map((t) => [t, locations.filter((l) => typeOf(l) === t)]).filter(([, ls]) => ls.length);
   return (
     <>
@@ -90,17 +81,6 @@ export function About() {
         <div><div className="eyebrow">About company</div><h1>About S Cube Ergonomics Pvt Ltd</h1></div>
         {me.role === 'admin' && <button className="ghost-button" onClick={() => openModal(<AboutForm />, 'modal wide')}><Icon name="edit" size={15} /> Edit page text</button>}
       </div>
-
-      <section className="about-banner" style={{ backgroundImage: 'url(/company-photos/banner.jpg)' }}>
-        <h2 className="about-name">S Cube Ergonomics Pvt. Ltd.</h2>
-      </section>
-
-      <section className="about-facts-row">
-        <div><Icon name="calendar" size={22} /><strong>Since 2014</strong><span>Established in September 2014</span></div>
-        <div><Icon name="link" size={22} /><strong>Humanscale</strong><span>Authorised manufacturing &amp; distribution partner</span></div>
-        <div><Icon name="chair" size={22} /><strong>1,00,000+</strong><span>ergonomic chairs assembled in India</span></div>
-        <div><Icon name="pin" size={22} /><strong>{centres.length} Experience {centres.length === 1 ? 'Centre' : 'Centres'}</strong><span>{centres.map((l) => l.city).filter(Boolean).join(' · ')}</span></div>
-      </section>
 
       <section className="about-story">
         <img className="about-photo" src="/company-photos/story.jpg" alt="A Humanscale chair and stool in a bright office overlooking a city" loading="lazy" />
@@ -114,15 +94,6 @@ export function About() {
             <img src="/company-photos/founder.jpg" alt="Mr. Sathish Nandagopal" loading="lazy" />
             <div><strong>Mr. Sathish Nandagopal</strong><span>Founder &amp; Director</span></div>
           </div>
-        </div>
-      </section>
-
-      <section>
-        <div className="section-head"><h2>What we offer</h2></div>
-        <div className="offer-grid">
-          {OFFERS.map(([icon, title, text]) => (
-            <div key={title} className="offer"><span className="offer-icon"><Icon name={icon} size={26} /></span><strong>{title}</strong><span>{text}</span></div>
-          ))}
         </div>
       </section>
 

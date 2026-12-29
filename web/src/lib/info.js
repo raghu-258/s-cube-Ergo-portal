@@ -52,6 +52,24 @@ export function upcomingDays(data, count = 4) {
 
 export const daysFromToday = (iso) => Math.round((dayDate(iso) - startOfToday()) / DAY);
 
+// The days off in a row around a holiday, when it joins a weekend: { from, to } as dates, or null.
+// Saturday and Sunday count as days off, and so do other holidays at the same office.
+export function longWeekend(holiday, holidays) {
+  const off = new Set(holidays.filter((h) => h.location === ALL_OFFICES || h.location === holiday.location).map((h) => h.day));
+  off.add(holiday.day);
+  const day = dayDate(holiday.day);
+  const move = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const weekend = (d) => d.getDay() === 0 || d.getDay() === 6;
+  const free = (d) => weekend(d) || off.has(isoDate(d));
+  let from = day;
+  let to = day;
+  while (free(move(from, -1))) from = move(from, -1);
+  while (free(move(to, 1))) to = move(to, 1);
+  const days = [];
+  for (let d = from; d <= to; d = move(d, 1)) days.push(d);
+  return days.length >= 3 && days.some(weekend) ? { from, to } : null;
+}
+
 // ---- reading a holiday list from Excel or CSV ----
 // Columns are found by their headings: Date, Holiday (or Name / Occasion), Location (or Office / City).
 // A blank location means every office.

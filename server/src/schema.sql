@@ -132,6 +132,18 @@ CREATE TABLE IF NOT EXISTS policies (
   removed_at TIMESTAMPTZ
 );
 
+-- Presentation slides for a policy (JPEG, base64), made from a PowerPoint or PDF file in the admin's browser.
+-- policy_id is empty between uploading a slide and saving the policy; slides never saved are cleared later.
+CREATE TABLE IF NOT EXISTS policy_slides (
+  id SERIAL PRIMARY KEY,
+  policy_id INTEGER REFERENCES policies(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL DEFAULT 0,
+  data TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS policy_slides_policy_idx ON policy_slides (policy_id);
+
 -- Company holidays. day is YYYY-MM-DD; location is an office city, or 'All' for every office.
 CREATE TABLE IF NOT EXISTS holidays (
   id SERIAL PRIMARY KEY,
