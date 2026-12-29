@@ -4,9 +4,12 @@ import { Shell } from './components/Shell.jsx';
 import { Brand, ModalHost, Toast, Tooltip } from './components/ui.jsx';
 import { usePortal } from './portal.jsx';
 import { Manage, Overview, People } from './views/Admin.jsx';
+import { About, Locations } from './views/Company.jsx';
+import { Holidays } from './views/Holidays.jsx';
 import { Home } from './views/Home.jsx';
 import { Library } from './views/Library.jsx';
 import { Login } from './views/Login.jsx';
+import { Policies } from './views/Policies.jsx';
 import { Profile } from './views/Profile.jsx';
 import { Watch } from './views/Watch.jsx';
 
@@ -36,7 +39,11 @@ export function App() {
         <div className={gated ? 'gated' : undefined} inert={gated} aria-hidden={gated || undefined}>
           <Shell>
             <Routes>
-              <Route path="/" element={admin ? <Navigate to="/admin" replace /> : <Home />} />
+              <Route path="/" element={<Home />} />
+              <Route path="/policies" element={<Policies />} />
+              <Route path="/holidays" element={<Holidays />} />
+              <Route path="/about" element={<About />} />
+              <Route path="/locations" element={<Locations />} />
               <Route path="/library" element={<Library />} />
               <Route path="/watch/:id" element={<Watch />} />
               <Route path="/profile" element={<Profile />} />

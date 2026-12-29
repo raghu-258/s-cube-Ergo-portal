@@ -109,6 +109,66 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS password_hash TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS password_fails INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS password_locked_until TIMESTAMPTZ;
 
+-- Dashboard announcements, posted by admins. pinned ones stay at the top.
+CREATE TABLE IF NOT EXISTS announcements (
+  id SERIAL PRIMARY KEY,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL DEFAULT '',
+  pinned BOOLEAN NOT NULL DEFAULT FALSE,
+  created_by INTEGER,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  removed_at TIMESTAMPTZ
+);
+
+-- HR policies: a summary and/or full text, plus an optional link to the document (e.g. Google Drive).
+CREATE TABLE IF NOT EXISTS policies (
+  id SERIAL PRIMARY KEY,
+  title TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'General',
+  summary TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL DEFAULT '',
+  link TEXT,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  removed_at TIMESTAMPTZ
+);
+
+-- Presentation slides for a policy (JPEG, base64), made from a PowerPoint or PDF file in the admin's browser.
+-- policy_id is empty between uploading a slide and saving the policy; slides never saved are cleared later.
+CREATE TABLE IF NOT EXISTS policy_slides (
+  id SERIAL PRIMARY KEY,
+  policy_id INTEGER REFERENCES policies(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL DEFAULT 0,
+  data TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS policy_slides_policy_idx ON policy_slides (policy_id);
+
+-- Company holidays. day is YYYY-MM-DD; location is an office city, or 'All' for every office.
+CREATE TABLE IF NOT EXISTS holidays (
+  id SERIAL PRIMARY KEY,
+  day TEXT NOT NULL,
+  name TEXT NOT NULL,
+  location TEXT NOT NULL DEFAULT 'All',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS holidays_day_idx ON holidays (day);
+
+-- Editable page content (leadership message, About S Cube, locations, quick links), stored as JSON text.
+CREATE TABLE IF NOT EXISTS site_content (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Photos admins upload for locations (JPEG, base64). Removed when no location uses them.
+CREATE TABLE IF NOT EXISTS site_images (
+  id SERIAL PRIMARY KEY,
+  data TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- One row per wish sent, so the daily job never emails the same celebration twice.
 CREATE TABLE IF NOT EXISTS celebration_sends (
   day TEXT NOT NULL,

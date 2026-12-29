@@ -52,7 +52,7 @@ export function CelebrationBanner() {
   ));
 }
 
-function TestMailModal() {
+export function TestMailModal() {
   const { me, data, sendTestMail, closeModal, toast } = usePortal();
   const allowed = data.testEmailRecipients || [];
   const [email, setEmail] = useState(allowed.includes(me.email) ? me.email : allowed[0] || me.email);

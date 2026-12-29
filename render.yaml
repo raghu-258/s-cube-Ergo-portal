@@ -35,7 +35,7 @@ services:
       - key: TEST_RECIPIENT
         value: web@scube-ergo.com
       - key: TEST_EMAIL_RECIPIENTS
-        value: web@scube-ergo.com,sneha@scube-ergo.com
+        value: web@scube-ergo.com,raghu@scube-ergo.com
       - key: MAIL_FROM
         value: Scube Celebrations <web@scube-ergo.com>
       # Filled in on the Render dashboard when the blueprint is created (never committed):
