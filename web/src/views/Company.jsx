@@ -20,12 +20,26 @@ export function About() {
           {first ? <p className="about-lead">{first}</p> : <p className="about-lead">Nothing here yet.</p>}
         </div>
         <div className="about-facts">
-          <div><strong>Humanscale</strong><span>Official partner in India</span></div>
-          <div><strong>{locations.length} {locations.length === 1 ? 'office' : 'offices'}</strong><span>{locations.map((l) => l.city).join(' · ')}</span></div>
-          <div><strong>{data.users.length}</strong><span>people on the portal</span></div>
+          <div><strong>Since 2014</strong><span>Established in September 2014</span></div>
+          <div><strong>Humanscale</strong><span>Authorised manufacturing &amp; distribution partner</span></div>
+          <div><strong>1,00,000+</strong><span>ergonomic chairs assembled in India</span></div>
+          <div><strong>{locations.length} {locations.length === 1 ? 'centre' : 'centres'}</strong><span>{locations.map((l) => l.city).join(' · ')}</span></div>
         </div>
       </section>
-      {rest.length > 0 && <section className="panel prose wide-prose">{rest.map((t, i) => <p key={i}>{t}</p>)}</section>}
+      {rest.length > 0 && (
+        <section className="about-sections">
+          {rest.map((t, i) => {
+            // A paragraph whose first line is short and followed by more lines reads as a titled section.
+            const [head, ...lines] = t.split('\n');
+            const titled = lines.length > 0 && head.length <= 40;
+            return (
+              <article key={i} className="panel prose">
+                {titled ? <><h2>{head}</h2><p>{lines.join('\n')}</p></> : <p>{t}</p>}
+              </article>
+            );
+          })}
+        </section>
+      )}
       <a className="text-button" href="https://www.scube-ergo.com/" target="_blank" rel="noreferrer">Visit scube-ergo.com <span>↗</span></a>
     </>
   );

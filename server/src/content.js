@@ -21,15 +21,41 @@ const policyOut = (p) => ({
 const holidayOut = (h) => ({ id: String(h.id), day: h.day, name: h.name, location: h.location });
 
 // What each editable block holds when nobody has saved it yet.
-const DEFAULTS = {
+export const DEFAULTS = {
   leadership: { message: '', name: '', title: '' },
+  // From scube-ergo.com (About Us and Contact pages), December 2026.
   about: {
-    text: 'S Cube Ergonomics is the official Humanscale partner in India, helping people sit better, work better and feel better.\n\nWe work from offices in Bengaluru, Hyderabad and Pune.',
+    text: [
+      'S Cube Ergonomics Pvt. Ltd. provides ergonomic workplace solutions, predominantly for commercial IT offices. We are an authorised manufacturing and distribution partner of Humanscale International Holdings Ltd. for India, Nepal, Bangladesh and Sri Lanka.',
+      'The company was established in September 2014 by our Founder & Director, Mr. Sathish Nandagopal, who brings over 32 years of sales experience. Ergonomics transforms workplaces into healthier spaces, and our goal is to improve people’s performance through design that puts people first.',
+      'Our milestones\n• 2016: first showroom, 1,700 sq. ft., in K.R. Puram, Bengaluru\n• 2019: 12,000 sq. ft. warehouse in Yelahanka\n• 2021: Ergonomic Experience Centre, 3,400 sq. ft., in HiTech City, Hyderabad\n• 2022: India’s first assembly unit for ergonomic chairs, with a capacity of 400 chairs per day\n• 2023: Ergonomic Experience Centre in Pune\n• 2024: assembled our 1,00,000th ergonomic chair in India\n• 2025: 36,000 sq. ft. warehouse at Rampura\n• 2026: Humanscale begins manufacturing seating collections locally in India',
+      'What we offer\nSeating, sit-stand desks, monitor arms and accessories, as well as ready-made workstation packages.',
+      'Contact\nPhone: +91 63665 68564 · +91 89040 52352\nEmail: humanscale.india@scube-ergo.com\nHours: Monday to Saturday, 10:00 am to 7:00 pm IST (closed on Sunday)',
+    ].join('\n\n'),
   },
+  // The Ergonomic Experience Centres listed on scube-ergo.com/pages/contact.
   locations: [
-    { city: 'Bengaluru', address: '', phone: '', email: '', map: '' },
-    { city: 'Hyderabad', address: '', phone: '', email: '', map: '' },
-    { city: 'Pune', address: '', phone: '', email: '', map: '' },
+    {
+      city: 'Bengaluru',
+      address: '3293, Ground Floor, 12th Main Road, HAL 2nd Stage, Doopanahalli, Indiranagar, Bengaluru, Karnataka 560038',
+      phone: '+91 63665 68564',
+      email: 'humanscale.india@scube-ergo.com',
+      map: 'https://www.google.com/maps/search/?api=1&query=3293%2C+12th+Main+Road%2C+HAL+2nd+Stage%2C+Indiranagar%2C+Bengaluru+560038',
+    },
+    {
+      city: 'Hyderabad',
+      address: 'House No. 536, opp. Triumph Motorcycle Showroom, Road No. 12, NBT Nagar, Banjara Hills, Hyderabad, Telangana 500034',
+      phone: '+91 90365 99548',
+      email: 'humanscale.india@scube-ergo.com',
+      map: 'https://www.google.com/maps/search/?api=1&query=536+Road+No.+12%2C+NBT+Nagar%2C+Banjara+Hills%2C+Hyderabad+500034',
+    },
+    {
+      city: 'Pune',
+      address: 'Shop No. 08, Poloroche Business Avenue, opp. Symbiosis Law School, Survey No. 235, MHADA Colony, Viman Nagar, Pune, Maharashtra 411032',
+      phone: '+91 63665 68563',
+      email: 'humanscale.india@scube-ergo.com',
+      map: 'https://www.google.com/maps/search/?api=1&query=Poloroche+Business+Avenue%2C+Viman+Nagar%2C+Pune+411032',
+    },
   ],
   quicklinks: [],
 };
