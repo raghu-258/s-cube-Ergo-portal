@@ -150,6 +150,13 @@ CREATE TABLE IF NOT EXISTS site_content (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Photos admins upload for locations (JPEG, base64). Removed when no location uses them.
+CREATE TABLE IF NOT EXISTS site_images (
+  id SERIAL PRIMARY KEY,
+  data TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- One row per wish sent, so the daily job never emails the same celebration twice.
 CREATE TABLE IF NOT EXISTS celebration_sends (
   day TEXT NOT NULL,

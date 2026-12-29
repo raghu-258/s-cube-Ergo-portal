@@ -28,32 +28,35 @@ export const DEFAULTS = {
     text: [
       'S Cube Ergonomics Pvt. Ltd. provides ergonomic workplace solutions, predominantly for commercial IT offices. We are an authorised manufacturing and distribution partner of Humanscale International Holdings Ltd. for India, Nepal, Bangladesh and Sri Lanka.',
       'The company was established in September 2014 by our Founder & Director, Mr. Sathish Nandagopal, who brings over 32 years of sales experience. Ergonomics transforms workplaces into healthier spaces, and our goal is to improve people’s performance through design that puts people first.',
-      'What we offer\nSeating, sit-stand desks, monitor arms and accessories, as well as ready-made workstation packages.',
     ].join('\n\n'),
   },
-  // The Ergonomic Experience Centres listed on scube-ergo.com/pages/contact.
+  // Experience Centres from scube-ergo.com/pages/contact; warehouses and the assembly unit from the About Us
+  // page (their addresses aren't published, so admins add them). Photos are in web/public/about and /locations.
   locations: [
     {
-      city: 'Bengaluru',
+      type: 'Experience Centre', name: 'Ergonomic Experience Centre, Indiranagar', city: 'Bengaluru', area: '2,400 sq. ft.',
       address: '3293, Ground Floor, 12th Main Road, HAL 2nd Stage, Doopanahalli, Indiranagar, Bengaluru, Karnataka 560038',
-      phone: '+91 63665 68564',
-      email: 'humanscale.india@scube-ergo.com',
+      phone: '+91 63665 68564', email: 'humanscale.india@scube-ergo.com',
       map: 'https://www.google.com/maps/search/?api=1&query=3293%2C+12th+Main+Road%2C+HAL+2nd+Stage%2C+Indiranagar%2C+Bengaluru+560038',
+      image: '/company-photos/milestone-2020.gif',
     },
     {
-      city: 'Hyderabad',
+      type: 'Experience Centre', name: 'Showroom & Ergonomic Experience Centre, Banjara Hills', city: 'Hyderabad', area: '2,300 sq. ft.',
       address: 'House No. 536, opp. Triumph Motorcycle Showroom, Road No. 12, NBT Nagar, Banjara Hills, Hyderabad, Telangana 500034',
-      phone: '+91 90365 99548',
-      email: 'humanscale.india@scube-ergo.com',
+      phone: '+91 90365 99548', email: 'humanscale.india@scube-ergo.com',
       map: 'https://www.google.com/maps/search/?api=1&query=536+Road+No.+12%2C+NBT+Nagar%2C+Banjara+Hills%2C+Hyderabad+500034',
+      image: '/places/hyderabad.jpg',
     },
     {
-      city: 'Pune',
+      type: 'Experience Centre', name: 'Ergonomic Experience Centre, Viman Nagar', city: 'Pune', area: '',
       address: 'Shop No. 08, Poloroche Business Avenue, opp. Symbiosis Law School, Survey No. 235, MHADA Colony, Viman Nagar, Pune, Maharashtra 411032',
-      phone: '+91 63665 68563',
-      email: 'humanscale.india@scube-ergo.com',
+      phone: '+91 63665 68563', email: 'humanscale.india@scube-ergo.com',
       map: 'https://www.google.com/maps/search/?api=1&query=Poloroche+Business+Avenue%2C+Viman+Nagar%2C+Pune+411032',
+      image: '/company-photos/milestone-2023.gif',
     },
+    { type: 'Warehouse', name: 'Warehouse, Rampura', city: '', area: '36,000 sq. ft.', address: '', phone: '', email: '', map: '', image: '/company-photos/milestone-2025.gif' },
+    { type: 'Warehouse', name: 'Warehouse, Yelahanka', city: 'Bengaluru', area: '12,000 sq. ft.', address: '', phone: '', email: '', map: '', image: '/company-photos/milestone-2019.gif' },
+    { type: 'Assembly unit', name: 'Chair assembly unit, Bidadi', city: 'Bengaluru', area: '', address: '', phone: '', email: '', map: '', image: '/company-photos/milestone-2022.gif' },
   ],
   quicklinks: [],
 };
@@ -65,15 +68,25 @@ const webLink = (v) => {
   return s;
 };
 
+export const LOCATION_TYPES = ['Experience Centre', 'Office', 'Warehouse', 'Assembly unit', 'Other'];
+
+// A location photo: one shipped with the portal, or one an admin uploaded (see /site-images).
+const imagePath = (v) => {
+  const s = str(v, 200);
+  return /^\/(company-photos|places)\/[\w.-]+\.(jpg|jpeg|png|gif|webp)$/i.test(s) || /^\/api\/site-images\/\d+$/.test(s) ? s : '';
+};
+
 // Checks and cleans what an admin saves in each block.
 const CLEAN = {
   leadership: (v) => ({ message: str(v.message, 1500), name: str(v.name, 80), title: str(v.title, 80) }),
   about: (v) => ({ text: str(v.text, 6000) }),
   locations: (v) => {
-    if (!Array.isArray(v) || v.length > 20) throw new HttpError(400, 'Add up to 20 locations.');
+    if (!Array.isArray(v) || v.length > 40) throw new HttpError(400, 'Add up to 40 locations.');
     return v.map((l) => ({
-      city: str(l.city, 60), address: str(l.address, 400), phone: str(l.phone, 60), email: str(l.email, 120), map: webLink(l.map),
-    })).filter((l) => l.city);
+      type: LOCATION_TYPES.includes(l.type) ? l.type : 'Office',
+      name: str(l.name, 100), city: str(l.city, 60), area: str(l.area, 40), address: str(l.address, 400),
+      phone: str(l.phone, 60), email: str(l.email, 120), map: webLink(l.map), image: imagePath(l.image),
+    })).filter((l) => l.name || l.city);
   },
   quicklinks: (v) => {
     if (!Array.isArray(v) || v.length > 12) throw new HttpError(400, 'Add up to 12 links.');
@@ -217,6 +230,24 @@ content.delete('/holidays/:id', requireAdmin, async (req, res) => {
   res.json({ ok: true });
 });
 
+// ---- uploaded photos (locations) ----
+// The browser shrinks the photo to a JPEG of at most ~1600 px before sending it, so it fits in one request.
+content.post('/site-images', requireAdmin, async (req, res) => {
+  const data = String((req.body && req.body.data) || '');
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(data) || data.length > 900000) throw new HttpError(400, 'Choose a JPEG or PNG photo under about 650 KB after resizing.');
+  const bytes = Buffer.from(data, 'base64');
+  if (!(bytes[0] === 0xff && bytes[1] === 0xd8)) throw new HttpError(400, 'That photo couldn’t be read. Try a JPEG or PNG file.');
+  const { rows: [img] } = await query('INSERT INTO site_images (data) VALUES ($1) RETURNING id', [data]);
+  res.json({ path: `/api/site-images/${img.id}` });
+});
+
+content.get('/site-images/:id', async (req, res) => {
+  const { rows: [img] } = await query('SELECT data FROM site_images WHERE id = $1', [Number(req.params.id) || 0]);
+  if (!img) throw new HttpError(404, 'No such photo.');
+  res.set('Cache-Control', 'private, max-age=31536000, immutable');
+  res.type('jpeg').send(Buffer.from(img.data, 'base64'));
+});
+
 // ---- editable page content ----
 content.put('/site/:key', requireAdmin, async (req, res) => {
   const key = String(req.params.key);
@@ -224,5 +255,11 @@ content.put('/site/:key', requireAdmin, async (req, res) => {
   const value = JSON.stringify(CLEAN[key]((req.body && typeof req.body.value === 'object' && req.body.value) || {}));
   const { rowCount } = await query('UPDATE site_content SET value = $2, updated_at = now() WHERE key = $1', [key, value]);
   if (!rowCount) await query('INSERT INTO site_content (key, value) VALUES ($1, $2)', [key, value]);
+  if (key === 'locations') {
+    // Uploaded photos that no location uses any more are deleted.
+    const used = new Set(JSON.parse(value).map((l) => l.image).filter((p) => p.startsWith('/api/site-images/')).map((p) => Number(p.split('/').pop())));
+    const { rows } = await query('SELECT id FROM site_images');
+    for (const r of rows.filter((x) => !used.has(Number(x.id)))) await query('DELETE FROM site_images WHERE id = $1', [r.id]);
+  }
   res.json({ ok: true });
 });

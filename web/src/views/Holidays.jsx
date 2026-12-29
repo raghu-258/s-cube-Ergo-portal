@@ -5,7 +5,7 @@ import { ALL_OFFICES, daysFromToday, downloadHolidayTemplate, fmtHoliday, office
 import { usePortal } from '../portal.jsx';
 
 const officesOf = (data) => [...new Set([
-  ...data.content.locations.map((l) => l.city),
+  ...data.content.locations.map((l) => (l.city || '').trim()).filter(Boolean),
   ...data.content.holidays.map((h) => h.location).filter((l) => l !== ALL_OFFICES),
 ])];
 

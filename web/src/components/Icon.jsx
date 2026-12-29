@@ -30,6 +30,11 @@ const PATHS = {
   megaphone: <><path d="M3 10v4a1 1 0 0 0 1 1h3l9 5V4L7 9H4a1 1 0 0 0-1 1z" /><path d="M19.5 9a4 4 0 0 1 0 6M8 15l1.5 5" /></>,
   close: <path d="M6 6l12 12M18 6 6 18" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  chair: <path d="M8 3h8v8H8zM6 11h12M12 11v6M8 21l4-4 4 4M5 8v3M19 8v3" />,
+  desk: <path d="M3 9h18M5 9v12M19 9v12M10 9V5h4v4M5 15h14" />,
+  monitor: <path d="M3 4h18v12H3zM12 16v5M8 21h8" />,
+  lamp: <path d="M9 3h6l3 7H6zM12 10v8M8 21h8M12 18v3" />,
+  box: <path d="M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10" />,
 };
 
 export function Icon({ name, size = 18, className = '' }) {
