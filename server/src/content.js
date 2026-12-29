@@ -29,7 +29,6 @@ export const DEFAULTS = {
       'S Cube Ergonomics Pvt. Ltd. provides ergonomic workplace solutions, predominantly for commercial IT offices. We are an authorised manufacturing and distribution partner of Humanscale International Holdings Ltd. for India, Nepal, Bangladesh and Sri Lanka.',
       'The company was established in September 2014 by our Founder & Director, Mr. Sathish Nandagopal, who brings over 32 years of sales experience. Ergonomics transforms workplaces into healthier spaces, and our goal is to improve people’s performance through design that puts people first.',
       'What we offer\nSeating, sit-stand desks, monitor arms and accessories, as well as ready-made workstation packages.',
-      'Contact\nPhone: +91 63665 68564 · +91 89040 52352\nEmail: humanscale.india@scube-ergo.com\nHours: Monday to Saturday, 10:00 am to 7:00 pm IST (closed on Sunday)',
     ].join('\n\n'),
   },
   // The Ergonomic Experience Centres listed on scube-ergo.com/pages/contact.
