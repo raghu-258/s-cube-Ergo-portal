@@ -2,6 +2,21 @@ import { isoDate, startOfToday } from './celebrations.js';
 import { DAY } from './format.js';
 
 export const ALL_OFFICES = 'All';
+// The locations a holiday can be for. Keep the same names in HOLIDAY_LOCATIONS in server/src/content.js.
+export const HOLIDAY_LOCATIONS = ['Indiranagar', 'Rampura Warehouse', 'Bidadi', 'Delhi', 'Maharashtra', 'Hyderabad'];
+// Other spellings accepted in an uploaded sheet (lower case, letters only).
+const LOCATION_SPELLINGS = {
+  indranagar: 'Indiranagar', rampura: 'Rampura Warehouse', warehouserampura: 'Rampura Warehouse', bhidadi: 'Bidadi',
+  dehil: 'Delhi', newdelhi: 'Delhi', maharastra: 'Maharashtra', hyderbad: 'Hyderabad',
+};
+const lettersOf = (s) => s.toLowerCase().replace(/[^a-z]/g, '');
+
+// A location as written in a sheet -> its name in the portal, or null when it isn't one of ours.
+export function holidayLocation(text) {
+  const key = lettersOf(text);
+  if (/^all(offices|locations)?$/.test(key)) return ALL_OFFICES;
+  return HOLIDAY_LOCATIONS.find((l) => lettersOf(l) === key) || LOCATION_SPELLINGS[key] || null;
+}
 export const POLICY_CATEGORIES = ['Leave & attendance', 'Code of conduct', 'POSH', 'Travel & expenses', 'IT & data', 'Benefits', 'General'];
 export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -72,7 +87,7 @@ export function longWeekend(holiday, holidays) {
 
 // ---- reading a holiday list from Excel or CSV ----
 // Columns are found by their headings: Date, Holiday (or Name / Occasion), Location (or Office / City).
-// A blank location means every office.
+// A blank location comes back as '': the upload form says which office those rows are for.
 const HEADS = { day: /^date/i, name: /^(holiday|name|occasion|festival|description)/i, location: /^(location|office|city|branch)/i };
 
 function cellDate(v) {
@@ -115,7 +130,9 @@ export function holidaysFromRows(rows) {
     if (!realDay(day)) { problems.push(`Row ${line}: “${String(raw('day') || '').trim() || 'blank'}” isn’t a date I can read. Use a format like 26-01-2027.`); return; }
     if (!name) { problems.push(`Row ${line}: the holiday name is missing.`); return; }
     const loc = String(raw('location') == null ? '' : raw('location')).trim();
-    holidays.push({ day, name, location: !loc || /^all( offices| locations)?$/i.test(loc) ? ALL_OFFICES : loc });
+    const location = loc ? holidayLocation(loc) : '';
+    if (location === null) { problems.push(`Row ${line}: “${loc}” isn’t one of the locations (${HOLIDAY_LOCATIONS.join(', ')} or All).`); return; }
+    holidays.push({ day, name, location });
   });
   return { holidays, problems };
 }
@@ -147,7 +164,7 @@ export async function readHolidayFile(file) {
 
 // A template people can fill in: opens in Excel, then save as .xlsx or .csv.
 export function downloadHolidayTemplate() {
-  const csv = '\uFEFFDate,Holiday,Location\n26-01-2027,Republic Day,All\n15-08-2027,Independence Day,All\n02-10-2027,Gandhi Jayanti,All\n';
+  const csv = '\uFEFFDate,Holiday,Location\n26-01-2027,Republic Day,All\n15-08-2027,Independence Day,All\n02-10-2027,Gandhi Jayanti,All\n01-05-2027,Maharashtra Day,Maharashtra\n01-11-2027,Kannada Rajyotsava,Indiranagar\n01-11-2027,Kannada Rajyotsava,Rampura Warehouse\n01-11-2027,Kannada Rajyotsava,Bidadi\n';
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
   const a = Object.assign(document.createElement('a'), { href: url, download: 'holiday-list-template.csv' });
   document.body.appendChild(a);

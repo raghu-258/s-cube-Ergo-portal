@@ -1152,7 +1152,6 @@ a.nav-item { text-decoration: none; }
 .holidays .page-heading h1 { font-weight: 700; margin-top: 0; }
 .holidays .toolbar { margin: 12px 0 10px; }
 .holidays .filter-chip { font-size: 14px; padding: 9px 18px; }
-.holidays .select { border-radius: 8px; font-size: 14px; font-weight: 600; padding: 10px 14px; }
 .hol-next { align-items: center; background: var(--teal-dark); border-radius: 14px; color: #fff; display: flex; gap: 32px; padding: 24px 32px; }
 .hol-next-day { font-size: 88px; font-weight: 700; letter-spacing: -2px; line-height: .9; }
 .hol-next-copy { flex: 1; min-width: 0; }
