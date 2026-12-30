@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import { Icon } from '../components/Icon.jsx';
 import { ModalHeader } from '../components/ui.jsx';
-import { ALL_OFFICES, daysFromToday, downloadHolidayTemplate, fmtHoliday, longWeekend, officeLabel, readHolidayFile, weekday } from '../lib/info.js';
+import { ALL_OFFICES, HOLIDAY_LOCATIONS, daysFromToday, downloadHolidayTemplate, fmtHoliday, longWeekend, officeLabel, readHolidayFile, weekday } from '../lib/info.js';
 import { usePortal } from '../portal.jsx';
 
-const officesOf = (data) => [...new Set([
-  ...data.content.locations.map((l) => (l.city || '').trim()).filter(Boolean),
-  ...data.content.holidays.map((h) => h.location).filter((l) => l !== ALL_OFFICES),
-])];
-
 const MONTHS = Array.from({ length: 12 }, (_, m) => new Date(2026, m, 1).toLocaleDateString('en-GB', { month: 'long' }));
-const monthOf = (h) => Number(h.day.slice(5, 7)) - 1;
+const monthOf = (h) => h.day.slice(0, 7); // "2027-01"
+// "January", or "January 2027" when it isn't this year.
+const monthLabel = (ym) => {
+  const [y, m] = ym.split('-').map(Number);
+  return y === new Date().getFullYear() ? MONTHS[m - 1] : `${MONTHS[m - 1]} ${y}`;
+};
 const dayOf = (h) => Number(h.day.slice(8));
 const countLabel = (n) => `${n} ${n === 1 ? 'holiday' : 'holidays'}`;
 const whenText = (d) => (d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : `In ${d} days`);
@@ -24,15 +24,11 @@ export function Holidays() {
   const admin = me.role === 'admin';
   const all = data.content.holidays;
   const thisYear = new Date().getFullYear();
-  const years = [...new Set([thisYear, ...all.map((h) => Number(h.day.slice(0, 4)))])].sort();
-  const [year, setYear] = useState(years.includes(thisYear + 1) && new Date().getMonth() === 11 ? thisYear + 1 : thisYear);
-  const [office, setOffice] = useState(ALL_OFFICES);
-  const offices = officesOf(data);
-  const here = all.filter((h) => office === ALL_OFFICES || h.location === ALL_OFFICES || h.location === office);
-  const list = here.filter((h) => h.day.startsWith(`${year}-`));
-  const upcoming = list.filter((h) => daysFromToday(h.day) >= 0);
-  const past = list.filter((h) => daysFromToday(h.day) < 0);
-  const next = here.find((h) => daysFromToday(h.day) >= 0); // may be in the next year
+  const [office, setOffice] = useState(HOLIDAY_LOCATIONS[0]); // Indiranagar; one location is always picked
+  const here = all.filter((h) => h.location === ALL_OFFICES || h.location === office);
+  const upcoming = here.filter((h) => daysFromToday(h.day) >= 0); // next year's too, once added
+  const past = here.filter((h) => daysFromToday(h.day) < 0 && h.day.startsWith(`${thisYear}-`));
+  const next = upcoming[0];
 
   return (
     <div className="holidays">
@@ -53,21 +49,18 @@ export function Holidays() {
 
       <div className="toolbar">
         <div className="chip-row" role="group" aria-label="Filter by office">
-          {[ALL_OFFICES, ...offices].map((o) => (
-            <button key={o} className="filter-chip" aria-pressed={o === office} onClick={() => setOffice(o)}>{officeLabel(o)}</button>
+          {HOLIDAY_LOCATIONS.map((o) => (
+            <button key={o} className="filter-chip" aria-pressed={o === office} onClick={() => setOffice(o)}>{o}</button>
           ))}
         </div>
-        <select className="select" value={year} onChange={(e) => setYear(Number(e.target.value))} aria-label="Year">
-          {years.map((y) => <option key={y} value={y}>{y}</option>)}
-        </select>
       </div>
 
       {upcoming.length > 0 && <HolidayList title="Upcoming" list={upcoming} all={all} admin={admin} />}
-      {past.length > 0 && <HolidayList title={year === thisYear ? 'Earlier this year' : `Holidays in ${year}`} list={past} admin={admin} past />}
-      {!list.length && (
+      {past.length > 0 && <HolidayList title="Earlier this year" list={past} admin={admin} past />}
+      {!upcoming.length && !past.length && (
         <section className="panel empty-panel">
           <Icon name="calendar" size={28} />
-          <p>{admin ? `No holidays for ${year} yet. Import your holiday list from an Excel file, or add holidays one by one.` : `The ${year} holiday list hasn’t been added yet.`}</p>
+          <p>{admin ? 'No holidays here yet. Import your holiday list from an Excel file, or add holidays one by one.' : 'The holiday list hasn’t been added yet.'}</p>
         </section>
       )}
     </div>
@@ -98,7 +91,7 @@ function HolidayList({ title, list, all, admin, past }) {
       <div className={`hol-card${past ? ' past' : ''}${admin ? ' admin' : ''}`}>
         {months.map((m) => (
           <div className="hol-month" key={m}>
-            <h3>{MONTHS[m]}</h3>
+            <h3>{monthLabel(m)}</h3>
             <ul>
               {list.filter((h) => monthOf(h) === m).map((h) => (
                 <li key={h.id}>
@@ -134,7 +127,7 @@ function RemoveHoliday({ h }) {
 }
 
 function HolidayForm() {
-  const { data, saveContent, closeModal, toast } = usePortal();
+  const { saveContent, closeModal, toast } = usePortal();
   const [form, setForm] = useState({ day: '', name: '', location: ALL_OFFICES });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -163,7 +156,7 @@ function HolidayForm() {
           <div className="field">
             <label htmlFor="hol-loc">Office</label>
             <select id="hol-loc" value={form.location} onChange={set('location')}>
-              {[ALL_OFFICES, ...officesOf(data)].map((o) => <option key={o} value={o}>{officeLabel(o)}</option>)}
+              {[ALL_OFFICES, ...HOLIDAY_LOCATIONS].map((o) => <option key={o} value={o}>{officeLabel(o)}</option>)}
             </select>
           </div>
           <div className="field full"><label htmlFor="hol-name">Holiday</label><input id="hol-name" value={form.name} maxLength={100} onChange={set('name')} placeholder="Republic Day" /></div>
@@ -179,8 +172,10 @@ function HolidayForm() {
 }
 
 // Upload a holiday list: read in the browser, previewed, then saved in one go.
+// Rows with no location go to the office picked here.
 function HolidayImport() {
   const { saveContent, closeModal, toast } = usePortal();
+  const [office, setOffice] = useState(ALL_OFFICES);
   const [file, setFile] = useState(null);
   const [parsed, setParsed] = useState(null);
   const [replace, setReplace] = useState(false);
@@ -199,13 +194,16 @@ function HolidayImport() {
       setError(e.message || 'Couldn’t read that file. Check that it’s an Excel (.xlsx) or CSV file.');
     }
   };
+  const rows = parsed ? parsed.holidays.map((h) => ({ ...h, location: h.location || office })) : [];
+  // A sheet for one office replaces only that office's holidays (the server does the same).
+  const only = rows.length && rows[0].location !== ALL_OFFICES && rows.every((h) => h.location === rows[0].location) ? rows[0].location : '';
   const years = parsed ? [...new Set(parsed.holidays.map((h) => h.day.slice(0, 4)))].sort() : [];
 
   const submit = async () => {
     setBusy(true);
     setError('');
     try {
-      const r = await saveContent('POST', '/holidays/import', { rows: parsed.holidays, replace });
+      const r = await saveContent('POST', '/holidays/import', { rows, replace });
       toast(`Added ${r.added} ${r.added === 1 ? 'holiday' : 'holidays'}${r.skipped ? `; ${r.skipped} already in the list` : ''}${r.removed ? `; replaced ${r.removed} old ones` : ''}`);
       closeModal();
     } catch (e) {
@@ -217,7 +215,13 @@ function HolidayImport() {
   return (
     <>
       <ModalHeader eyebrow="Holidays" title="Upload a holiday list" />
-      <p className="muted">Use an Excel (.xlsx) or CSV file with three columns: <b>Date</b>, <b>Holiday</b> and <b>Location</b>. Write “All” or leave the location empty for holidays at every office.</p>
+      <p className="muted">Use an Excel (.xlsx) or CSV file with three columns: <b>Date</b>, <b>Holiday</b> and <b>Location</b>. Locations: {HOLIDAY_LOCATIONS.join(', ')}, or “All” for every office.</p>
+      <div className="field">
+        <label htmlFor="imp-loc">Rows with no location are for</label>
+        <select id="imp-loc" value={office} onChange={(e) => setOffice(e.target.value)}>
+          {[ALL_OFFICES, ...HOLIDAY_LOCATIONS].map((o) => <option key={o} value={o}>{officeLabel(o)}</option>)}
+        </select>
+      </div>
       <button type="button" className="text-button align-start" onClick={downloadHolidayTemplate}><Icon name="download" size={14} /> Download a template</button>
       <label className={`drop${over ? ' over' : ''}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); pick(e.dataTransfer.files[0]); }}>
@@ -232,7 +236,7 @@ function HolidayImport() {
           {parsed.holidays.length > 0 && (
             <div className="table-wrap preview-table"><table>
               <thead><tr><th>Date</th><th>Holiday</th><th>Office</th></tr></thead>
-              <tbody>{parsed.holidays.slice(0, 50).map((h, i) => <tr key={i}><td className="tnum">{fmtHoliday(h.day)}</td><td>{h.name}</td><td>{officeLabel(h.location)}</td></tr>)}</tbody>
+              <tbody>{rows.slice(0, 50).map((h, i) => <tr key={i}><td className="tnum">{fmtHoliday(h.day)}</td><td>{h.name}</td><td>{officeLabel(h.location)}</td></tr>)}</tbody>
             </table></div>
           )}
           {parsed.holidays.length > 50 && <p className="fine">Showing the first 50.</p>}
@@ -243,7 +247,7 @@ function HolidayImport() {
             </div>
           )}
           {parsed.holidays.length > 0 && (
-            <label className="check"><input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} /> Replace the holidays already saved for {years.join(', ')}</label>
+            <label className="check"><input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} /> Replace {only ? `${only}’s holidays` : 'the holidays for every office'} already saved for {years.join(', ')}</label>
           )}
         </div>
       )}

@@ -8,6 +8,8 @@ import { HttpError, str } from './util.js';
 export const content = express.Router();
 
 const ALL = 'All';
+// The locations a holiday can be for. Keep the same names in HOLIDAY_LOCATIONS in web/src/lib/info.js.
+const HOLIDAY_LOCATIONS = ['Indiranagar', 'Rampura Warehouse', 'Bidadi', 'Delhi', 'Maharashtra', 'Hyderabad'];
 const MAX_HOLIDAYS_PER_IMPORT = 1000;
 const MAX_SLIDES = 60;
 const JPEG_BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
@@ -231,7 +233,10 @@ function holidayFields(h, where = '') {
   const name = str(h.name, 100);
   if (!name) throw new HttpError(400, `${where}Add the holiday’s name.`);
   const loc = str(h.location, 60);
-  return { day, name, location: !loc || /^all( offices| locations)?$/i.test(loc) ? ALL : loc };
+  if (!loc || /^all( offices| locations)?$/i.test(loc)) return { day, name, location: ALL };
+  const location = HOLIDAY_LOCATIONS.find((l) => l.toLowerCase() === loc.toLowerCase());
+  if (!location) throw new HttpError(400, `${where}“${loc}” isn’t one of the holiday locations.`);
+  return { day, name, location };
 }
 
 const holidayKey = (h) => `${h.day}|${h.location.toLowerCase()}|${h.name.toLowerCase()}`;
@@ -245,7 +250,8 @@ content.post('/holidays', requireAdmin, async (req, res) => {
 });
 
 // From an Excel or CSV file (read in the browser). With replace, the holidays already saved for the years
-// in the file are removed first, so the file becomes the list for those years.
+// in the file are removed first, so the file becomes the list for those years. A file for one office only
+// replaces that office's holidays and leaves the others.
 content.post('/holidays/import', requireAdmin, async (req, res) => {
   const rows = Array.isArray(req.body && req.body.rows) ? req.body.rows : [];
   if (!rows.length) throw new HttpError(400, 'The file has no holidays to add.');
@@ -253,11 +259,15 @@ content.post('/holidays/import', requireAdmin, async (req, res) => {
   const list = rows.map((r, i) => holidayFields(r, `Row ${i + 1}: `));
   const replace = req.body.replace === true;
   const years = [...new Set(list.map((h) => h.day.slice(0, 4)))];
+  const only = list[0].location !== ALL && list.every((h) => h.location === list[0].location) ? list[0].location : null;
   const result = await tx(async (db) => {
     let removed = 0;
     if (replace) {
       for (const y of years) {
-        const r = await db.query('DELETE FROM holidays WHERE day >= $1 AND day <= $2', [`${y}-01-01`, `${y}-12-31`]);
+        const span = [`${y}-01-01`, `${y}-12-31`];
+        const r = only
+          ? await db.query('DELETE FROM holidays WHERE day >= $1 AND day <= $2 AND location = $3', [...span, only])
+          : await db.query('DELETE FROM holidays WHERE day >= $1 AND day <= $2', span);
         removed += r.rowCount || 0;
       }
     }

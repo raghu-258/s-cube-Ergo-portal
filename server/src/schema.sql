@@ -144,7 +144,7 @@ CREATE TABLE IF NOT EXISTS policy_slides (
 
 CREATE INDEX IF NOT EXISTS policy_slides_policy_idx ON policy_slides (policy_id);
 
--- Company holidays. day is YYYY-MM-DD; location is an office city, or 'All' for every office.
+-- Company holidays. day is YYYY-MM-DD; location is one of HOLIDAY_LOCATIONS (content.js), or 'All' for every office.
 CREATE TABLE IF NOT EXISTS holidays (
   id SERIAL PRIMARY KEY,
   day TEXT NOT NULL,
